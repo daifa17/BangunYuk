@@ -43,7 +43,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
   // Visual hari: default semua nonaktif (alarm berdering sekali saja)
   final List<bool> _repeatDays = [false, false, false, false, false, false, false];
   final List<String> _dayLabels = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
-  final List<String> _dayNames = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
   bool _snoozeEnabled = true;
 
@@ -439,9 +438,12 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
         final result = await Navigator.push<List<String>>(
           context,
           MaterialPageRoute(
-            builder: (context) => const ChallengeSelectionScreen(),
+            builder: (context) => ChallengeSelectionScreen(
+              initialSelectedIds: _selectedChallenges,
+            ),
           ),
         );
+        if (!mounted) return;
         if (result != null && result.isNotEmpty) {
           setState(() {
             _selectedChallenges = result;
@@ -550,9 +552,8 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
               if (widget.existingAlarm != null) {
                 await StorageService.deleteAlarm(widget.existingAlarm!.id);
               }
-              if (context.mounted) {
-                Navigator.pop(context, 'DELETE');
-              }
+              if (!mounted) return;
+              Navigator.pop(context, 'DELETE');
             },
             child: const Text('Hapus', style: TextStyle(color: Color(0xFFE53935), fontWeight: FontWeight.bold)),
           ),
@@ -590,9 +591,8 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
 
           await StorageService.saveAlarm(alarm);
 
-          if (context.mounted) {
-            Navigator.pop(context, alarm);
-          }
+          if (!context.mounted) return;
+          Navigator.pop(context, alarm);
         },
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFFFF8533),

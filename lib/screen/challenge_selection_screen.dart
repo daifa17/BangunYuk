@@ -84,7 +84,26 @@ class _ChallengeSelectionScreenState extends State<ChallengeSelectionScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedIds = List.from(widget.initialSelectedIds);
+    _selectedIds = _normalizeInitialIds(widget.initialSelectedIds);
+  }
+
+  List<String> _normalizeInitialIds(List<String> rawItems) {
+    final result = <String>[];
+    for (final raw in rawItems) {
+      final normalized = raw.trim().toLowerCase();
+      for (final item in _allChallenges) {
+        if ((item.id == normalized ||
+                item.title.toLowerCase() == normalized) &&
+            !result.contains(item.id)) {
+          result.add(item.id);
+          break;
+        }
+      }
+    }
+    if (result.isEmpty) {
+      return ['math', 'typing', 'shake'];
+    }
+    return result;
   }
 
   void _toggleChallenge(String id) {

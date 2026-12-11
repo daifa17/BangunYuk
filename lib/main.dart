@@ -4,6 +4,7 @@ import 'theme.dart';
 import 'screen/home_screen.dart';
 import 'screen/stats_screen.dart';
 import 'screen/profile_screen.dart';
+import 'screen/ringing_screen.dart';
 
 // ═══════════════════════════════════════════════════════════════
 // Entry point BangunYuk — bootstrap app + bottom navigation.
@@ -29,6 +30,9 @@ class BangunYukApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       home: const MainShell(),
+      routes: {
+        '/ringing': (_) => const RingingScreen(),
+      },
     );
   }
 }

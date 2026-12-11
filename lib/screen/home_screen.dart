@@ -3,6 +3,7 @@ import '../models/alarm.dart';
 import '../services/storage_service.dart';
 import '../theme.dart';
 import 'alarm_edit_screen.dart';
+import 'ringing_screen.dart';
 
 // ═══════════════════════════════════════════════════════════════
 // HomeScreen (Beranda)
@@ -371,7 +372,20 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          const Text('⏰', style: TextStyle(fontSize: 48)),
+          GestureDetector(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => RingingScreen(
+                    alarm: nextInfo?.alarm,
+                    isPreview: true,
+                  ),
+                ),
+              );
+            },
+            child: const Text('⏰', style: TextStyle(fontSize: 48)),
+          ),
         ],
       ),
     );
