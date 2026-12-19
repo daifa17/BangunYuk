@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
 import '../services/alarm_service.dart';
 import '../services/camera_service.dart';
+import '../services/mlkit_service.dart';
 import '../services/top_toast.dart';
 import '../theme.dart';
 
@@ -44,6 +45,7 @@ class _SelfieChallengeScreenState extends State<SelfieChallengeScreen> {
   static const Color _noteBg = Color(0xFFFFF0D8);
 
   bool _isCaptured = false;
+  bool _isVerifying = false;
   CameraController? _cameraController;
   String? _capturedPhotoPath;
   String? _cameraError;
@@ -55,8 +57,15 @@ class _SelfieChallengeScreenState extends State<SelfieChallengeScreen> {
   }
 
   Future<void> _initCamera() async {
-    final result =
+    var result =
         await CameraService.initController(CameraLensDirection.front);
+    if (CameraService.isSupportedPlatform &&
+        result.controller == null &&
+        mounted) {
+      await Future.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+      result = await CameraService.initController(CameraLensDirection.front);
+    }
     if (!mounted) {
       await result.controller?.dispose();
       return;
@@ -91,6 +100,8 @@ class _SelfieChallengeScreenState extends State<SelfieChallengeScreen> {
           }
           return;
         }
+        // Tampilkan live preview wajah dulu setelah kamera siap.
+        return;
       }
 
       final path = await CameraService.capturePhoto(_cameraController);
@@ -99,6 +110,19 @@ class _SelfieChallengeScreenState extends State<SelfieChallengeScreen> {
         TopToast.show(context, 'Gagal mengambil selfie. Coba lagi.');
         return;
       }
+
+      if (CameraService.isSupportedPlatform && path != null) {
+        setState(() => _isVerifying = true);
+        final verification = await MlkitService.verifySelfie(path);
+        if (!mounted) return;
+        setState(() => _isVerifying = false);
+
+        if (!verification.verified) {
+          TopToast.show(context, verification.message);
+          return;
+        }
+      }
+
       setState(() {
         _capturedPhotoPath = path;
         _isCaptured = true;
@@ -106,6 +130,9 @@ class _SelfieChallengeScreenState extends State<SelfieChallengeScreen> {
       return;
     }
 
+    await _cameraController?.dispose();
+    _cameraController = null;
+    if (!mounted) return;
     if (widget.onCompleted != null) {
       widget.onCompleted!();
     } else {
@@ -264,10 +291,7 @@ class _SelfieChallengeScreenState extends State<SelfieChallengeScreen> {
             )
           else if (hasCamera)
             Positioned.fill(
-              child: Opacity(
-                opacity: 0.72,
-                child: CameraPreview(_cameraController!),
-              ),
+              child: CameraService.buildProportionalPreview(_cameraController!),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
@@ -417,7 +441,7 @@ class _SelfieChallengeScreenState extends State<SelfieChallengeScreen> {
       width: double.infinity,
       height: 54,
       child: ElevatedButton(
-        onPressed: _handleCaptureOrComplete,
+        onPressed: _isVerifying ? null : _handleCaptureOrComplete,
         style: ElevatedButton.styleFrom(
           backgroundColor: _ctaOrange,
           foregroundColor: _inkDark,
@@ -427,7 +451,9 @@ class _SelfieChallengeScreenState extends State<SelfieChallengeScreen> {
           ),
         ),
         child: Text(
-          _isCaptured ? 'Selesaikan tantangan' : 'Ambil selfie',
+          _isVerifying
+              ? 'Memeriksa wajah...'
+              : (_isCaptured ? 'Selesaikan tantangan' : 'Ambil selfie'),
           style: const TextStyle(
             fontSize: 15.5,
             fontWeight: FontWeight.w700,

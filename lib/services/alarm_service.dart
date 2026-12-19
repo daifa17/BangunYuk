@@ -276,23 +276,28 @@ class AlarmService {
       return;
     }
 
-    _pendingAlarmIdToPresent = null;
-    final alarms = await StorageService.loadAlarms();
-    Alarm? matched;
-    for (final item in alarms) {
-      if (_normalizeId(item.id) == safeId) {
-        matched = item;
-        break;
-      }
-    }
-
-    await _setKeepScreenOn(true);
+    // Tandai langsung sebelum await agar tidak terjadi push ganda saat startup/resume.
     _currentlyPresentedAlarmId = safeId;
-    navigator.push(
-      MaterialPageRoute(
-        builder: (_) => RingingScreen(alarm: matched),
-      ),
-    );
+    _pendingAlarmIdToPresent = null;
+    try {
+      final alarms = await StorageService.loadAlarms();
+      Alarm? matched;
+      for (final item in alarms) {
+        if (_normalizeId(item.id) == safeId) {
+          matched = item;
+          break;
+        }
+      }
+
+      await _setKeepScreenOn(true);
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) => RingingScreen(alarm: matched),
+        ),
+      );
+    } catch (_) {
+      _currentlyPresentedAlarmId = null;
+    }
   }
 
   static Future<void> _setKeepScreenOn(bool enabled) async {

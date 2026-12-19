@@ -43,6 +43,8 @@ class WakeSuccessScreen extends StatelessWidget {
   void _handleBackHome(BuildContext context) {
     if (onBackHome != null) {
       onBackHome!();
+    } else if (!isPreview) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
     } else {
       Navigator.pop(context, true);
     }

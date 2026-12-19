@@ -8,6 +8,7 @@
 import 'dart:io' show Platform;
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 class CameraInitResult {
   final CameraController? controller;
@@ -24,8 +25,10 @@ class CameraService {
 
   /// Menginisialisasi [CameraController] untuk arah lensa tertentu.
   static Future<CameraInitResult> initController(
-    CameraLensDirection direction,
-  ) async {
+    CameraLensDirection direction, {
+    ResolutionPreset resolution = ResolutionPreset.medium,
+    ImageFormatGroup? imageFormatGroup,
+  }) async {
     if (!isSupportedPlatform) {
       return const CameraInitResult();
     }
@@ -45,8 +48,9 @@ class CameraService {
 
       final controller = CameraController(
         selected,
-        ResolutionPreset.medium,
+        resolution,
         enableAudio: false,
+        imageFormatGroup: imageFormatGroup,
       );
       await controller.initialize();
       return CameraInitResult(controller: controller);
@@ -67,6 +71,21 @@ class CameraService {
         errorMessage: 'Kamera gagal diinisialisasi.',
       );
     }
+  }
+
+  /// Menampilkan [CameraPreview] dengan rasio aspek alami (tidak melebar/gepeng).
+  static Widget buildProportionalPreview(CameraController controller) {
+    final aspect = controller.value.aspectRatio;
+    return ClipRect(
+      child: FittedBox(
+        fit: BoxFit.cover,
+        child: SizedBox(
+          width: 100,
+          height: 100 * aspect,
+          child: CameraPreview(controller),
+        ),
+      ),
+    );
   }
 
   /// Mengambil foto dan menyimpannya sementara ke cache oleh plugin camera.

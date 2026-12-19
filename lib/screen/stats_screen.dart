@@ -70,7 +70,15 @@ class _StatsScreenState extends State<StatsScreen> {
     'Des',
   ];
 
-  static const List<String> _weekdayInitials = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
+  static const List<String> _weekdayShort = [
+    'Sen',
+    'Sel',
+    'Rab',
+    'Kam',
+    'Jum',
+    'Sab',
+    'Min',
+  ];
 
   int _totalSuccess = 0;
   int _currentStreak = 0;
@@ -95,7 +103,7 @@ class _StatsScreenState extends State<StatsScreen> {
     return List.generate(7, (i) {
       final date = today.subtract(Duration(days: 6 - i));
       return _DailyDurationItem(
-        dayLabel: _weekdayInitials[date.weekday - 1],
+        dayLabel: _weekdayShort[date.weekday - 1],
         valueLabel: '0,0',
         minutes: 0,
         isHighlighted: i == 6,
@@ -131,7 +139,7 @@ class _StatsScreenState extends State<StatsScreen> {
               dayRecords.length;
       final label = totalMinutes.toStringAsFixed(1).replaceAll('.', ',');
       return _DailyDurationItem(
-        dayLabel: _weekdayInitials[targetDate.weekday - 1],
+        dayLabel: _weekdayShort[targetDate.weekday - 1],
         valueLabel: label,
         minutes: totalMinutes,
         isHighlighted: i == 6,
@@ -287,21 +295,24 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   Widget _buildMetricGrid() {
+    final formattedWakeTime =
+        _avgWakeTime == '--.--' ? '--:--' : _avgWakeTime.replaceAll('.', ':');
+
     return Column(
       children: [
         Row(
           children: [
             Expanded(
               child: _buildMetricCard(
-                value: '$_totalSuccess',
-                label: 'Total sukses',
+                value: '$_totalSuccess hari',
+                label: 'Hari sukses bangun',
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _buildMetricCard(
                 value: '$_currentStreak hari',
-                label: 'Streak kini',
+                label: 'Streak sekarang',
                 isHighlight: true,
               ),
             ),
@@ -313,14 +324,14 @@ class _StatsScreenState extends State<StatsScreen> {
             Expanded(
               child: _buildMetricCard(
                 value: '$_longestStreak hari',
-                label: 'Streak terpanjang',
+                label: 'Rekor beruntun',
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _buildMetricCard(
-                value: _avgWakeTime,
-                label: 'Rata-rata bangun',
+                value: formattedWakeTime,
+                label: 'Jam rata-rata bangun',
               ),
             ),
           ],
@@ -400,13 +411,26 @@ class _StatsScreenState extends State<StatsScreen> {
           Row(
             children: [
               const Expanded(
-                child: Text(
-                  'Durasi tantangan · menit',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: _inkDark,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Durasi matikan alarm',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: _inkDark,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Waktu menyelesaikan tantangan (dalam menit)',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: _mutedText,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Text(
@@ -476,13 +500,26 @@ class _StatsScreenState extends State<StatsScreen> {
           Row(
             children: [
               const Expanded(
-                child: Text(
-                  'Tren waktu bangun',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: _inkDark,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tren jam bangun',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: _inkDark,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Perbandingan jam selesai alarm 4 minggu terakhir',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: _mutedText,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Text(
@@ -578,7 +615,7 @@ class _StatsScreenState extends State<StatsScreen> {
           ),
           const SizedBox(height: 14),
           Row(
-            children: _weekdayInitials
+            children: ['S', 'S', 'R', 'K', 'J', 'S', 'M']
                 .map(
                   (day) => Expanded(
                     child: Center(

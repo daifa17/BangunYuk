@@ -3,6 +3,7 @@ import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
 import '../services/alarm_service.dart';
 import '../services/camera_service.dart';
+import '../services/mlkit_service.dart';
 import '../services/top_toast.dart';
 import '../theme.dart';
 
@@ -47,6 +48,8 @@ class _PhotoObjectChallengeScreenState
   static const Color _noteBg = Color(0xFFFFF0D8);
 
   bool _isCaptured = false;
+  bool _isVerifying = false;
+  late String _currentTargetObject;
   CameraController? _cameraController;
   String? _capturedPhotoPath;
   String? _cameraError;
@@ -54,11 +57,19 @@ class _PhotoObjectChallengeScreenState
   @override
   void initState() {
     super.initState();
+    _currentTargetObject = widget.targetObject;
     _initCamera();
   }
 
   Future<void> _initCamera() async {
-    final result = await CameraService.initController(CameraLensDirection.back);
+    var result = await CameraService.initController(CameraLensDirection.back);
+    if (CameraService.isSupportedPlatform &&
+        result.controller == null &&
+        mounted) {
+      await Future.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+      result = await CameraService.initController(CameraLensDirection.back);
+    }
     if (!mounted) {
       await result.controller?.dispose();
       return;
@@ -93,6 +104,8 @@ class _PhotoObjectChallengeScreenState
           }
           return;
         }
+        // Tampilkan live preview dulu setelah kamera siap.
+        return;
       }
 
       final path = await CameraService.capturePhoto(_cameraController);
@@ -101,6 +114,20 @@ class _PhotoObjectChallengeScreenState
         TopToast.show(context, 'Gagal mengambil foto. Coba lagi.');
         return;
       }
+
+      if (CameraService.isSupportedPlatform && path != null) {
+        setState(() => _isVerifying = true);
+        final verification =
+            await MlkitService.verifyObject(path, _currentTargetObject);
+        if (!mounted) return;
+        setState(() => _isVerifying = false);
+
+        if (!verification.verified) {
+          TopToast.show(context, verification.message);
+          return;
+        }
+      }
+
       setState(() {
         _capturedPhotoPath = path;
         _isCaptured = true;
@@ -108,6 +135,9 @@ class _PhotoObjectChallengeScreenState
       return;
     }
 
+    await _cameraController?.dispose();
+    _cameraController = null;
+    if (!mounted) return;
     if (widget.onCompleted != null) {
       widget.onCompleted!();
     } else {
@@ -117,7 +147,18 @@ class _PhotoObjectChallengeScreenState
 
   void _handleRetake() {
     setState(() {
+      _capturedPhotoPath = null;
       _isCaptured = false;
+    });
+  }
+
+  void _handleSwitchTargetObject() {
+    const options = MlkitService.availableTargetObjects;
+    final currentIndex =
+        options.indexOf(_currentTargetObject.trim().toLowerCase());
+    final nextIndex = (currentIndex + 1) % options.length;
+    setState(() {
+      _currentTargetObject = options[nextIndex];
     });
   }
 
@@ -144,7 +185,7 @@ class _PhotoObjectChallengeScreenState
                         _buildProgressSegments(),
                         const SizedBox(height: 20),
                         Text(
-                          'Cari ${widget.targetObject} di sekitarmu.',
+                          'Cari $_currentTargetObject di sekitarmu.',
                           style: const TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
@@ -154,7 +195,7 @@ class _PhotoObjectChallengeScreenState
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Arahkan kamera belakang ke ${widget.targetObject}. Seluruh objek harus terlihat.',
+                          'Arahkan kamera belakang ke $_currentTargetObject. Seluruh objek harus terlihat.',
                           style: const TextStyle(
                             fontSize: 14,
                             height: 1.45,
@@ -170,6 +211,23 @@ class _PhotoObjectChallengeScreenState
                         const Spacer(),
                         const SizedBox(height: 20),
                         _buildBottomButton(),
+                        if (!_isCaptured) ...[
+                          const SizedBox(height: 6),
+                          Center(
+                            child: TextButton(
+                              onPressed:
+                                  _isVerifying ? null : _handleSwitchTargetObject,
+                              child: const Text(
+                                'Barang tidak ada? Ganti objek lain',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: _mutedText,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                         if (_isCaptured) ...[
                           const SizedBox(height: 6),
                           Center(
@@ -265,10 +323,7 @@ class _PhotoObjectChallengeScreenState
             )
           else if (hasCamera)
             Positioned.fill(
-              child: Opacity(
-                opacity: 0.72,
-                child: CameraPreview(_cameraController!),
-              ),
+              child: CameraService.buildProportionalPreview(_cameraController!),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
@@ -343,8 +398,8 @@ class _PhotoObjectChallengeScreenState
           const SizedBox(height: 14),
           Text(
             _isCaptured
-                ? 'Objek terdeteksi: ${widget.targetObject}'
-                : 'Panduan objek: ${widget.targetObject}',
+                ? 'Objek terdeteksi: $_currentTargetObject'
+                : 'Panduan objek: $_currentTargetObject',
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w500,
@@ -380,7 +435,7 @@ class _PhotoObjectChallengeScreenState
           ),
           const SizedBox(height: 4),
           Text(
-            'Ambil foto saat ${widget.targetObject} berada di dalam bingkai.',
+            'Ambil foto saat $_currentTargetObject berada di dalam bingkai.',
             style: const TextStyle(
               fontSize: 13,
               color: _mutedText,
@@ -421,7 +476,7 @@ class _PhotoObjectChallengeScreenState
       width: double.infinity,
       height: 54,
       child: ElevatedButton(
-        onPressed: _handleCaptureOrComplete,
+        onPressed: _isVerifying ? null : _handleCaptureOrComplete,
         style: ElevatedButton.styleFrom(
           backgroundColor: _ctaOrange,
           foregroundColor: _inkDark,
@@ -431,7 +486,9 @@ class _PhotoObjectChallengeScreenState
           ),
         ),
         child: Text(
-          _isCaptured ? 'Selesaikan tantangan' : 'Ambil foto',
+          _isVerifying
+              ? 'Memeriksa objek...'
+              : (_isCaptured ? 'Selesaikan tantangan' : 'Ambil foto'),
           style: const TextStyle(
             fontSize: 15.5,
             fontWeight: FontWeight.w700,

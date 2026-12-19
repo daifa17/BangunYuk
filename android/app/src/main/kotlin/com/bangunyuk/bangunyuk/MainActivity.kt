@@ -63,6 +63,9 @@ class MainActivity : FlutterActivity() {
                     "consumePendingAlarmId" -> {
                         result.success(pendingAlarmId)
                         pendingAlarmId = null
+                        if (intent?.action == AlarmService.ACTION_RING) {
+                            intent?.action = Intent.ACTION_MAIN
+                        }
                     }
                     "openAppSettings" -> {
                         val settingsIntent = Intent(
@@ -172,6 +175,8 @@ class MainActivity : FlutterActivity() {
 
         updateLockScreenFlags(true)
         pendingAlarmId = alarmId
+        // Bersihkan action agar tidak memicu ulang layar alarm saat Activity dibuat ulang dari Recents.
+        intent.action = Intent.ACTION_MAIN
         launchChannel?.invokeMethod("onAlarmLaunch", alarmId)
     }
 

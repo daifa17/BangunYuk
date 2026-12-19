@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
+import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sensors_plus/sensors_plus.dart';
+import '../services/camera_service.dart';
+import '../services/mlkit_service.dart';
 import '../theme.dart';
 
 // ═══════════════════════════════════════════════════════════════
@@ -58,6 +62,14 @@ class _JumpChallengeScreenState extends State<JumpChallengeScreen>
   DateTime? _freeFallAt;
   DateTime _lastJumpAt = DateTime.fromMillisecondsSinceEpoch(0);
 
+  CameraController? _cameraController;
+  FaceDetector? _faceDetector;
+  bool _isProcessingFrame = false;
+  DateTime _lastFrameAt = DateTime.fromMillisecondsSinceEpoch(0);
+  double? _baselineFaceY;
+  bool _isInAir = false;
+  bool _faceVisible = false;
+
   @override
   void initState() {
     super.initState();
@@ -66,7 +78,108 @@ class _JumpChallengeScreenState extends State<JumpChallengeScreen>
       vsync: this,
       duration: const Duration(milliseconds: 280),
     );
-    _startJumpSensor();
+    _initCameraJumpTracking();
+  }
+
+  Future<void> _initCameraJumpTracking() async {
+    if (!CameraService.isSupportedPlatform) return;
+
+    var result = await CameraService.initController(
+      CameraLensDirection.front,
+      resolution: ResolutionPreset.low,
+      imageFormatGroup:
+          Platform.isAndroid ? ImageFormatGroup.nv21 : ImageFormatGroup.bgra8888,
+    );
+    if (CameraService.isSupportedPlatform &&
+        result.controller == null &&
+        mounted) {
+      await Future.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+      result = await CameraService.initController(
+        CameraLensDirection.front,
+        resolution: ResolutionPreset.low,
+        imageFormatGroup: Platform.isAndroid
+            ? ImageFormatGroup.nv21
+            : ImageFormatGroup.bgra8888,
+      );
+    }
+
+    if (!mounted) {
+      await result.controller?.dispose();
+      return;
+    }
+
+    if (result.controller == null || !result.controller!.value.isInitialized) {
+      // Fallback ke sensor akselerometer jika kamera depan gagal dibuka.
+      _startJumpSensor();
+      return;
+    }
+
+    _cameraController = result.controller;
+    _faceDetector = MlkitService.createFastFaceDetector();
+    setState(() {});
+
+    try {
+      await _cameraController!.startImageStream((image) async {
+        if (!mounted || _isCompleted || _isProcessingFrame) return;
+        final now = DateTime.now();
+        if (now.difference(_lastFrameAt).inMilliseconds < 140) return;
+
+        _lastFrameAt = now;
+        _isProcessingFrame = true;
+        try {
+          final faceY = await MlkitService.detectFaceCenterY(
+            _faceDetector!,
+            image,
+            _cameraController!.description,
+          );
+          if (!mounted || _isCompleted) return;
+
+          if (faceY == null) {
+            if (_faceVisible) {
+              setState(() => _faceVisible = false);
+            }
+            return;
+          }
+
+          if (!_faceVisible) {
+            setState(() => _faceVisible = true);
+          }
+
+          _baselineFaceY ??= faceY;
+          final lift = _baselineFaceY! - faceY;
+
+          if (!_isInAir && lift > 0.055) {
+            _isInAir = true;
+          } else if (_isInAir && lift < 0.025) {
+            _isInAir = false;
+            if (now.difference(_lastJumpAt).inMilliseconds >= 450) {
+              _lastJumpAt = now;
+              _incrementJump();
+              if (_isCompleted) {
+                await _stopCameraStream();
+              }
+            }
+          } else if (!_isInAir) {
+            // Kalibrasi baseline perlahan saat berdiri diam.
+            _baselineFaceY = (_baselineFaceY! * 0.85) + (faceY * 0.15);
+          }
+        } finally {
+          _isProcessingFrame = false;
+        }
+      });
+    } catch (_) {
+      _startJumpSensor();
+    }
+  }
+
+  Future<void> _stopCameraStream() async {
+    try {
+      if (_cameraController != null &&
+          _cameraController!.value.isStreamingImages) {
+        await _cameraController!.stopImageStream();
+      }
+    } catch (_) {}
   }
 
   void _startJumpSensor() {
@@ -110,6 +223,9 @@ class _JumpChallengeScreenState extends State<JumpChallengeScreen>
   @override
   void dispose() {
     _jumpSub?.cancel();
+    _stopCameraStream();
+    _cameraController?.dispose();
+    _faceDetector?.close();
     _jumpController.dispose();
     super.dispose();
   }
@@ -127,8 +243,12 @@ class _JumpChallengeScreenState extends State<JumpChallengeScreen>
     });
   }
 
-  void _handleComplete() {
+  Future<void> _handleComplete() async {
     if (!_isCompleted) return;
+    await _stopCameraStream();
+    await _cameraController?.dispose();
+    _cameraController = null;
+    if (!mounted) return;
     if (widget.onCompleted != null) {
       widget.onCompleted!();
     } else {
@@ -170,7 +290,7 @@ class _JumpChallengeScreenState extends State<JumpChallengeScreen>
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Berdiri di tempat aman. Pegang ponsel, lalu lompat perlahan ${widget.targetJumps} kali.',
+                          'Letakkan ponsel menghadapmu, lalu lompat ${widget.targetJumps} kali di depan kamera.',
                           style: const TextStyle(
                             fontSize: 14,
                             height: 1.45,
@@ -243,11 +363,13 @@ class _JumpChallengeScreenState extends State<JumpChallengeScreen>
   }
 
   Widget _buildJumpCounterCard() {
+    final hasCamera =
+        _cameraController != null && _cameraController!.value.isInitialized;
+
     return GestureDetector(
       onTap: _allowTapSimulation ? _incrementJump : null,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(24, 34, 24, 28),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             colors: [Color(0xFFFAD86B), Color(0xFFF8CB4E)],
@@ -256,44 +378,66 @@ class _JumpChallengeScreenState extends State<JumpChallengeScreen>
           ),
           borderRadius: BorderRadius.circular(24),
         ),
-        child: Column(
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            AnimatedBuilder(
-              animation: _jumpController,
-              builder: (context, child) {
-                final dy = -math.sin(_jumpController.value * math.pi) * 10;
-                return Transform.translate(
-                  offset: Offset(0, dy),
-                  child: child,
-                );
-              },
-              child: const _JumpPersonIcon(
-                color: _inkDark,
-                size: 54,
+            if (hasCamera)
+              Positioned.fill(
+                child: Opacity(
+                  opacity: 0.52,
+                  child: CameraService.buildProportionalPreview(
+                    _cameraController!,
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 34, 24, 28),
+              child: Column(
+                children: [
+                  AnimatedBuilder(
+                    animation: _jumpController,
+                    builder: (context, child) {
+                      final dy = -math.sin(_jumpController.value * math.pi) * 10;
+                      return Transform.translate(
+                        offset: Offset(0, dy),
+                        child: child,
+                      );
+                    },
+                    child: const _JumpPersonIcon(
+                      color: _inkDark,
+                      size: 54,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    '$_jumpCount / ${widget.targetJumps}',
+                    style: const TextStyle(
+                      fontSize: 44,
+                      fontWeight: FontWeight.w800,
+                      color: _inkDark,
+                      height: 1.05,
+                      letterSpacing: -0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    hasCamera
+                        ? (_faceVisible
+                            ? 'Wajah terdeteksi · lompat sekarang'
+                            : 'Arahkan wajah ke kamera depan')
+                        : 'lompatan terdeteksi',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF2B303A),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  _buildJumpStepPills(),
+                ],
               ),
             ),
-            const SizedBox(height: 18),
-            Text(
-              '$_jumpCount / ${widget.targetJumps}',
-              style: const TextStyle(
-                fontSize: 44,
-                fontWeight: FontWeight.w800,
-                color: _inkDark,
-                height: 1.05,
-                letterSpacing: -0.8,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'lompatan terdeteksi',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF2B303A),
-              ),
-            ),
-            const SizedBox(height: 18),
-            _buildJumpStepPills(),
           ],
         ),
       ),
