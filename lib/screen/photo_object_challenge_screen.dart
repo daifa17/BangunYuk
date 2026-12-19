@@ -1,4 +1,9 @@
+import 'dart:io';
+import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
+import '../services/alarm_service.dart';
+import '../services/camera_service.dart';
+import '../services/top_toast.dart';
 import '../theme.dart';
 
 // ═══════════════════════════════════════════════════════════════
@@ -42,10 +47,62 @@ class _PhotoObjectChallengeScreenState
   static const Color _noteBg = Color(0xFFFFF0D8);
 
   bool _isCaptured = false;
+  CameraController? _cameraController;
+  String? _capturedPhotoPath;
+  String? _cameraError;
 
-  void _handleCaptureOrComplete() {
+  @override
+  void initState() {
+    super.initState();
+    _initCamera();
+  }
+
+  Future<void> _initCamera() async {
+    final result = await CameraService.initController(CameraLensDirection.back);
+    if (!mounted) {
+      await result.controller?.dispose();
+      return;
+    }
+    setState(() {
+      _cameraController = result.controller;
+      _cameraError = result.errorMessage;
+    });
+  }
+
+  @override
+  void dispose() {
+    _cameraController?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleCaptureOrComplete() async {
     if (!_isCaptured) {
+      if (CameraService.isSupportedPlatform &&
+          (_cameraController == null ||
+              !_cameraController!.value.isInitialized)) {
+        await _initCamera();
+        if (!mounted) return;
+        if (_cameraController == null ||
+            !_cameraController!.value.isInitialized) {
+          TopToast.show(
+            context,
+            _cameraError ?? 'Kamera belum siap. Periksa izin kamera di Setelan.',
+          );
+          if (_cameraError != null && _cameraError!.contains('Izin')) {
+            await AlarmService.openAppSettings();
+          }
+          return;
+        }
+      }
+
+      final path = await CameraService.capturePhoto(_cameraController);
+      if (!mounted) return;
+      if (CameraService.isSupportedPlatform && path == null) {
+        TopToast.show(context, 'Gagal mengambil foto. Coba lagi.');
+        return;
+      }
       setState(() {
+        _capturedPhotoPath = path;
         _isCaptured = true;
       });
       return;
@@ -186,14 +243,36 @@ class _PhotoObjectChallengeScreenState
   }
 
   Widget _buildViewfinderCard() {
+    final hasCamera =
+        _cameraController != null && _cameraController!.value.isInitialized;
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
       decoration: BoxDecoration(
         color: _inkDark,
         borderRadius: BorderRadius.circular(24),
       ),
-      child: Column(
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (_capturedPhotoPath != null)
+            Positioned.fill(
+              child: Image.file(
+                File(_capturedPhotoPath!),
+                fit: BoxFit.cover,
+              ),
+            )
+          else if (hasCamera)
+            Positioned.fill(
+              child: Opacity(
+                opacity: 0.72,
+                child: CameraPreview(_cameraController!),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+            child: Column(
         children: [
           Row(
             children: [
@@ -271,6 +350,9 @@ class _PhotoObjectChallengeScreenState
               fontWeight: FontWeight.w500,
               color: _isCaptured ? _statusGreen : const Color(0xFFCBD5E1),
             ),
+          ),
+        ],
+      ),
           ),
         ],
       ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/alarm.dart';
+import '../services/alarm_service.dart';
 import '../services/storage_service.dart';
 import '../theme.dart';
 import 'alarm_edit_screen.dart';
@@ -24,8 +25,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // ── List Alarm Asli dari StorageService ──
+  // ── List Alarm Asli & Nama Sapaan dari StorageService ──
   List<Alarm> _alarms = [];
+  String _userName = 'Sobat Pagi';
   bool _isLoading = true;
 
   @override
@@ -36,9 +38,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadAlarms() async {
     final alarms = await StorageService.loadAlarms();
+    final profile = await StorageService.loadProfile();
     if (mounted) {
       setState(() {
         _alarms = alarms;
+        _userName = profile.name;
         _isLoading = false;
       });
     }
@@ -77,7 +81,53 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (result != null) {
       await _loadAlarms();
+      await _promptLockScreenPermissionIfNeeded();
     }
+  }
+
+  Future<void> _promptLockScreenPermissionIfNeeded() async {
+    final readiness = await AlarmService.checkAlarmReadiness();
+    if (!mounted || readiness.isEmpty) return;
+
+    final needsPermission = readiness['notifications'] == false ||
+        readiness['exactAlarm'] == false ||
+        readiness['fullScreenIntent'] == false;
+    if (!needsPermission) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Aktifkan izin layar terkunci',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        content: const Text(
+          'Agar layar HP otomatis menyala dan menampilkan tantangan saat alarm berbunyi dalam keadaan terkunci, aktifkan izin notifikasi layar penuh & alarm di pengaturan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Nanti',
+                style: TextStyle(color: AppColors.textSecondary)),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await AlarmService.openLockScreenAlarmSettings();
+            },
+            child: const Text(
+              'Buka Pengaturan Izin',
+              style: TextStyle(
+                color: Color(0xFFFF8533),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -117,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '$_greeting, Naya!',
+                  '$_greeting, $_userName!',
                   style: const TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
@@ -285,7 +335,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                '$_greeting, Naya!',
+                '$_greeting, $_userName!',
                 style: const TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
@@ -429,6 +479,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (result != null) {
       await _loadAlarms();
+      await _promptLockScreenPermissionIfNeeded();
     }
   }
 
@@ -469,6 +520,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 activeThumbColor: Colors.white,
                 activeTrackColor: AppColors.activeGreen,
                 onChanged: (val) async {
+                  if (!val && AlarmService.isAlarmRinging(item.id)) {
+                    await AlarmService.checkAndPresentRingingScreen();
+                    return;
+                  }
                   setState(() {
                     _alarms[index] = item.copyWith(isActive: val);
                   });

@@ -1,14 +1,14 @@
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import '../models/wake_history.dart';
+import '../services/storage_service.dart';
 import '../theme.dart';
 
 // ═══════════════════════════════════════════════════════════════
 // StatsScreen (15 · Statistik)
 //
-// PERAN : Frontend Developer (Anggota 2) - Flow 3
-// ATURAN: File ini HANYA mengatur antarmuka & data contoh lokal UI
-//         halaman statistik (kartu ringkasan, grafik batang durasi,
-//         grafik garis tren bangun, dan kalender bulanan).
-//         Tidak ada integrasi StorageService / backend di sini.
+// PERAN : Frontend (Anggota 2) & System Logic (Anggota 3) - Flow 3
+// DATA  : 100% dinamis dari StorageService (riwayat bangun lokal).
 // ═══════════════════════════════════════════════════════════════
 
 class _DailyDurationItem {
@@ -40,25 +40,197 @@ class _StatsScreenState extends State<StatsScreen> {
   static const Color _statusGreen = Color(0xFF15803D);
   static const Color _successDayBg = Color(0xFFE3F4EC);
 
-  static const List<_DailyDurationItem> _weeklyDurations = [
-    _DailyDurationItem(dayLabel: 'S', valueLabel: '1,5', minutes: 1.5),
-    _DailyDurationItem(dayLabel: 'R', valueLabel: '1,8', minutes: 1.8),
-    _DailyDurationItem(dayLabel: 'K', valueLabel: '1,1', minutes: 1.1),
-    _DailyDurationItem(dayLabel: 'J', valueLabel: '1,6', minutes: 1.6),
-    _DailyDurationItem(dayLabel: 'S', valueLabel: '2,0', minutes: 2.0),
-    _DailyDurationItem(dayLabel: 'M', valueLabel: '1,8', minutes: 1.8),
-    _DailyDurationItem(
-      dayLabel: 'S',
-      valueLabel: '2,2',
-      minutes: 2.2,
-      isHighlighted: true,
-    ),
+  static const List<String> _monthNames = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
   ];
 
-  static const List<double> _wakeTrendPoints = [0.24, 0.42, 0.62, 0.78];
+  static const List<String> _shortMonths = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
 
-  static const Set<int> _successDays = {3, 4, 5, 10, 11, 12, 13, 14, 15};
-  static const int _highlightedDay = 16;
+  static const List<String> _weekdayInitials = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
+
+  int _totalSuccess = 0;
+  int _currentStreak = 0;
+  int _longestStreak = 0;
+  String _avgWakeTime = '--.--';
+  Set<int> _successDays = {};
+  late List<_DailyDurationItem> _weeklyDurations;
+  List<double> _wakeTrendPoints = const [0.5, 0.5, 0.5, 0.5];
+  String _trendDeltaLabel = 'Belum ada data';
+  String _trendOldLabel = '--.-- · 4 minggu lalu';
+  String _trendNowLabel = '--.-- · minggu ini';
+
+  @override
+  void initState() {
+    super.initState();
+    _weeklyDurations = _buildEmptyWeeklyDurations(DateTime.now());
+    _loadStats();
+  }
+
+  List<_DailyDurationItem> _buildEmptyWeeklyDurations(DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    return List.generate(7, (i) {
+      final date = today.subtract(Duration(days: 6 - i));
+      return _DailyDurationItem(
+        dayLabel: _weekdayInitials[date.weekday - 1],
+        valueLabel: '0,0',
+        minutes: 0,
+        isHighlighted: i == 6,
+      );
+    });
+  }
+
+  Future<void> _loadStats() async {
+    final history = await StorageService.loadWakeHistory();
+    if (!mounted) return;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    final monthDays = history
+        .where((r) =>
+            r.onTime &&
+            r.completedAt.year == now.year &&
+            r.completedAt.month == now.month)
+        .map((r) => r.completedAt.day)
+        .toSet();
+
+    final durations = List.generate(7, (i) {
+      final targetDate = today.subtract(Duration(days: 6 - i));
+      final dayRecords = history.where((r) =>
+          r.completedAt.year == targetDate.year &&
+          r.completedAt.month == targetDate.month &&
+          r.completedAt.day == targetDate.day);
+      final totalMinutes = dayRecords.isEmpty
+          ? 0.0
+          : dayRecords.fold<int>(0, (s, r) => s + r.durationSeconds) /
+              60.0 /
+              dayRecords.length;
+      final label = totalMinutes.toStringAsFixed(1).replaceAll('.', ',');
+      return _DailyDurationItem(
+        dayLabel: _weekdayInitials[targetDate.weekday - 1],
+        valueLabel: label,
+        minutes: totalMinutes,
+        isHighlighted: i == 6,
+      );
+    });
+
+    final trend = _computeWakeTrend(history, today);
+
+    setState(() {
+      _totalSuccess = StorageService.getTotalSuccessDays(history);
+      _currentStreak = StorageService.getCurrentStreak(history);
+      _longestStreak = StorageService.getLongestStreak(history);
+      _avgWakeTime = StorageService.getAverageWakeTimeText(history);
+      _successDays = monthDays;
+      _weeklyDurations = durations;
+      _wakeTrendPoints = trend.points;
+      _trendDeltaLabel = trend.deltaLabel;
+      _trendOldLabel = trend.oldLabel;
+      _trendNowLabel = trend.nowLabel;
+    });
+  }
+
+  ({
+    List<double> points,
+    String deltaLabel,
+    String oldLabel,
+    String nowLabel,
+  }) _computeWakeTrend(List<WakeHistoryRecord> history, DateTime today) {
+    if (history.isEmpty) {
+      return (
+        points: const [0.5, 0.5, 0.5, 0.5],
+        deltaLabel: 'Belum ada data',
+        oldLabel: '--.-- · 4 minggu lalu',
+        nowLabel: '--.-- · minggu ini',
+      );
+    }
+
+    final weeklyAvgs = <double?>[];
+    for (var weekIdx = 3; weekIdx >= 0; weekIdx--) {
+      final end = today.subtract(Duration(days: weekIdx * 7));
+      final start = end.subtract(const Duration(days: 6));
+      final recs = history.where((r) {
+        final d = DateTime(r.completedAt.year, r.completedAt.month, r.completedAt.day);
+        return !d.isBefore(start) && !d.isAfter(end);
+      }).toList();
+
+      if (recs.isEmpty) {
+        weeklyAvgs.add(null);
+      } else {
+        final avgMin = recs.fold<int>(
+              0,
+              (sum, r) => sum + r.completedAt.hour * 60 + r.completedAt.minute,
+            ) /
+            recs.length;
+        weeklyAvgs.add(avgMin);
+      }
+    }
+
+    final valid = weeklyAvgs.whereType<double>().toList();
+    if (valid.isEmpty) {
+      return (
+        points: const [0.5, 0.5, 0.5, 0.5],
+        deltaLabel: 'Belum ada data',
+        oldLabel: '--.-- · 4 minggu lalu',
+        nowLabel: '--.-- · minggu ini',
+      );
+    }
+
+    final firstMin = valid.first;
+    final lastMin = valid.last;
+    final minVal = valid.reduce(math.min);
+    final maxVal = valid.reduce(math.max);
+    final span = (maxVal - minVal).abs();
+
+    final points = weeklyAvgs.map((v) {
+      if (v == null || span < 1) return 0.5;
+      // Bangun lebih pagi = lebih tinggi di grafik (y lebih kecil)
+      return 0.2 + ((v - minVal) / span) * 0.6;
+    }).toList();
+
+    final diff = (firstMin - lastMin).round();
+    final deltaLabel = diff > 0
+        ? '↓ $diff mnt'
+        : (diff < 0 ? '↑ ${diff.abs()} mnt' : 'Stabil');
+
+    String fmt(double minutes) {
+      final rounded = minutes.round();
+      final h = (rounded ~/ 60).toString().padLeft(2, '0');
+      final m = (rounded % 60).toString().padLeft(2, '0');
+      return '$h.$m';
+    }
+
+    return (
+      points: points,
+      deltaLabel: deltaLabel,
+      oldLabel: '${fmt(firstMin)} · 4 minggu lalu',
+      nowLabel: '${fmt(lastMin)} · minggu ini',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,11 +257,14 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   Widget _buildHeader() {
-    return const Row(
+    final now = DateTime.now();
+    final monthYear = '${_monthNames[now.month - 1]} ${now.year}';
+
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        Text(
+        const Text(
           'Statistik',
           style: TextStyle(
             fontSize: 28,
@@ -98,10 +273,10 @@ class _StatsScreenState extends State<StatsScreen> {
             letterSpacing: -0.5,
           ),
         ),
-        Spacer(),
+        const Spacer(),
         Text(
-          'November 2026',
-          style: TextStyle(
+          monthYear,
+          style: const TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w500,
             color: _mutedText,
@@ -118,14 +293,14 @@ class _StatsScreenState extends State<StatsScreen> {
           children: [
             Expanded(
               child: _buildMetricCard(
-                value: '24',
+                value: '$_totalSuccess',
                 label: 'Total sukses',
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _buildMetricCard(
-                value: '7 hari',
+                value: '$_currentStreak hari',
                 label: 'Streak kini',
                 isHighlight: true,
               ),
@@ -137,14 +312,14 @@ class _StatsScreenState extends State<StatsScreen> {
           children: [
             Expanded(
               child: _buildMetricCard(
-                value: '12 hari',
+                value: '$_longestStreak hari',
                 label: 'Streak terpanjang',
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _buildMetricCard(
-                value: '06.08',
+                value: _avgWakeTime,
                 label: 'Rata-rata bangun',
               ),
             ),
@@ -160,7 +335,7 @@ class _StatsScreenState extends State<StatsScreen> {
     bool isHighlight = false,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       decoration: BoxDecoration(
         color: isHighlight ? null : AppColors.surface,
         gradient: isHighlight
@@ -207,16 +382,24 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   Widget _buildDurationChartCard() {
-    const maxMinutes = 2.2;
+    final now = DateTime.now();
+    final start = now.subtract(const Duration(days: 6));
+    final rangeLabel =
+        '${start.day}–${now.day} ${_shortMonths[now.month - 1]}';
+    final highest = _weeklyDurations.fold<double>(
+      0.0,
+      (prev, item) => item.minutes > prev ? item.minutes : prev,
+    );
+    final maxMinutes = highest > 0.5 ? highest : 2.0;
     const maxBarHeight = 52.0;
 
     return _buildWhiteCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Expanded(
+              const Expanded(
                 child: Text(
                   'Durasi tantangan · menit',
                   style: TextStyle(
@@ -227,8 +410,8 @@ class _StatsScreenState extends State<StatsScreen> {
                 ),
               ),
               Text(
-                '10–16 Nov',
-                style: TextStyle(
+                rangeLabel,
+                style: const TextStyle(
                   fontSize: 12.5,
                   color: _mutedText,
                 ),
@@ -239,8 +422,10 @@ class _StatsScreenState extends State<StatsScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: _weeklyDurations.map((item) {
-              final barHeight =
-                  (item.minutes / maxMinutes * maxBarHeight).clamp(16.0, maxBarHeight);
+              final barHeight = item.minutes <= 0
+                  ? 8.0
+                  : (item.minutes / maxMinutes * maxBarHeight)
+                      .clamp(12.0, maxBarHeight);
               return Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -258,7 +443,9 @@ class _StatsScreenState extends State<StatsScreen> {
                       width: 24,
                       height: barHeight,
                       decoration: BoxDecoration(
-                        color: item.isHighlighted ? _ctaOrange : _barGreen,
+                        color: item.minutes <= 0
+                            ? const Color(0xFFEAE2D6)
+                            : (item.isHighlighted ? _ctaOrange : _barGreen),
                         borderRadius: BorderRadius.circular(8),
                       ),
                     ),
@@ -283,12 +470,12 @@ class _StatsScreenState extends State<StatsScreen> {
 
   Widget _buildWakeTrendCard() {
     return _buildWhiteCard(
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(
+              const Expanded(
                 child: Text(
                   'Tren waktu bangun',
                   style: TextStyle(
@@ -299,8 +486,8 @@ class _StatsScreenState extends State<StatsScreen> {
                 ),
               ),
               Text(
-                '↓ 16 mnt',
-                style: TextStyle(
+                _trendDeltaLabel,
+                style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: _statusGreen,
@@ -308,7 +495,7 @@ class _StatsScreenState extends State<StatsScreen> {
               ),
             ],
           ),
-          SizedBox(height: 16),
+          const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
             height: 44,
@@ -320,20 +507,20 @@ class _StatsScreenState extends State<StatsScreen> {
               ),
             ),
           ),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
           Row(
             children: [
               Text(
-                '06.24 · 4 minggu lalu',
-                style: TextStyle(
+                _trendOldLabel,
+                style: const TextStyle(
                   fontSize: 11.5,
                   color: _mutedText,
                 ),
               ),
-              Spacer(),
+              const Spacer(),
               Text(
-                '06.08 · minggu ini',
-                style: TextStyle(
+                _trendNowLabel,
+                style: const TextStyle(
                   fontSize: 11.5,
                   color: _mutedText,
                 ),
@@ -346,12 +533,13 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   Widget _buildCalendarCard() {
-    const weekdayHeaders = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
-    // 1 November 2026 jatuh pada hari Minggu (indeks kolom ke-6)
-    const leadingEmptySlots = 6;
-    const totalDays = 30;
-    const totalCells = leadingEmptySlots + totalDays;
+    final now = DateTime.now();
+    final firstDayOfMonth = DateTime(now.year, now.month, 1);
+    final leadingEmptySlots = firstDayOfMonth.weekday - 1;
+    final totalDays = DateTime(now.year, now.month + 1, 0).day;
+    final totalCells = leadingEmptySlots + totalDays;
     final rowCount = (totalCells / 7).ceil();
+    final monthYear = '${_monthNames[now.month - 1]} ${now.year}';
 
     return _buildWhiteCard(
       child: Column(
@@ -359,10 +547,10 @@ class _StatsScreenState extends State<StatsScreen> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'November 2026',
-                  style: TextStyle(
+                  monthYear,
+                  style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: _inkDark,
@@ -390,7 +578,7 @@ class _StatsScreenState extends State<StatsScreen> {
           ),
           const SizedBox(height: 14),
           Row(
-            children: weekdayHeaders
+            children: _weekdayInitials
                 .map(
                   (day) => Expanded(
                     child: Center(
@@ -421,13 +609,13 @@ class _StatsScreenState extends State<StatsScreen> {
                   }
 
                   final isSuccess = _successDays.contains(dayNumber);
-                  final isHighlighted = dayNumber == _highlightedDay;
+                  final isToday = dayNumber == now.day;
 
                   Color? bgColor;
                   Color textColor = _mutedText;
                   FontWeight fontWeight = FontWeight.w500;
 
-                  if (isHighlighted) {
+                  if (isToday) {
                     bgColor = _ctaOrange;
                     textColor = _inkDark;
                     fontWeight = FontWeight.w700;
@@ -536,5 +724,6 @@ class _WakeTrendPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _WakeTrendPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _WakeTrendPainter oldDelegate) =>
+      oldDelegate.points != points;
 }

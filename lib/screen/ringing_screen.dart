@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../models/alarm.dart';
+import '../models/wake_history.dart';
+import '../services/alarm_service.dart';
+import '../services/storage_service.dart';
 import '../theme.dart';
 import 'jump_challenge_screen.dart';
 import 'math_challenge_screen.dart';
@@ -41,7 +44,7 @@ class RingingScreen extends StatefulWidget {
   const RingingScreen({
     super.key,
     this.alarm,
-    this.userName = 'Naya',
+    this.userName = 'Sobat Pagi',
     this.initialSnoozeCount = 3,
     this.isPreview = false,
     this.onStartChallenge,
@@ -54,6 +57,10 @@ class RingingScreen extends StatefulWidget {
 
 class _RingingScreenState extends State<RingingScreen> {
   late int _snoozeRemaining;
+  late int _maxSnooze;
+  int _snoozeMinutes = 5;
+  late String _resolvedUserName;
+  DateTime? _challengeStartTime;
 
   static const List<String> _hari = [
     'SENIN',
@@ -84,7 +91,25 @@ class _RingingScreenState extends State<RingingScreen> {
   void initState() {
     super.initState();
     final snoozeEnabled = widget.alarm?.snoozeEnabled ?? true;
-    _snoozeRemaining = snoozeEnabled ? widget.initialSnoozeCount : 0;
+    _maxSnooze = widget.initialSnoozeCount < 1 ? 1 : widget.initialSnoozeCount;
+    _snoozeRemaining = snoozeEnabled ? _maxSnooze : 0;
+    _resolvedUserName = widget.userName;
+    _loadProfileAndSettings();
+  }
+
+  Future<void> _loadProfileAndSettings() async {
+    final profile = await StorageService.loadProfile();
+    final settings = await StorageService.loadSettings();
+    if (!mounted) return;
+    final snoozeEnabled = widget.alarm?.snoozeEnabled ?? true;
+    setState(() {
+      _resolvedUserName = profile.name;
+      _snoozeMinutes = settings.snoozeMinutes;
+      _maxSnooze = settings.maxSnooze;
+      if (snoozeEnabled && _snoozeRemaining == widget.initialSnoozeCount) {
+        _snoozeRemaining = _maxSnooze;
+      }
+    });
   }
 
   String get _formattedUpperDate {
@@ -165,24 +190,36 @@ class _RingingScreenState extends State<RingingScreen> {
   }
 
   Future<void> _startChallengePreviewFlow(int index) async {
+    _challengeStartTime ??= DateTime.now();
     final tasks = _taskIds
         .where((id) => _isSupportedTask(id))
         .toList(growable: false);
 
     if (tasks.isEmpty || index >= tasks.length) {
+      int streakDays = 1;
+      if (!widget.isPreview) {
+        await AlarmService.stopAlarmAndRescheduleIfNeeded(widget.alarm);
+        streakDays = await _recordWakeCompletion(0);
+      }
       if (!mounted) return;
       final finished = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
           builder: (_) => WakeSuccessScreen(
             wakeTimeText: _displayTime,
+            durationText: _formatDurationText(),
             completedChallenges: tasks.length,
             totalChallenges: tasks.length,
+            streakDays: streakDays,
             isPreview: widget.isPreview,
           ),
         ),
       );
-      if (finished == true && widget.isPreview && mounted) {
-        Navigator.of(context).pop(true);
+      if (finished == true && mounted) {
+        if (widget.isPreview) {
+          Navigator.of(context).pop(true);
+        } else {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
       }
       return;
     }
@@ -192,8 +229,12 @@ class _RingingScreenState extends State<RingingScreen> {
       MaterialPageRoute(builder: (_) => firstScreen),
     );
 
-    if (finished == true && widget.isPreview && mounted) {
-      Navigator.of(context).pop(true);
+    if (finished == true && mounted) {
+      if (widget.isPreview) {
+        Navigator.of(context).pop(true);
+      } else {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
     }
   }
 
@@ -216,8 +257,36 @@ class _RingingScreenState extends State<RingingScreen> {
     }
   }
 
+  Future<int> _recordWakeCompletion(int challengeCount) async {
+    final durationSec = _challengeStartTime == null
+        ? 0
+        : DateTime.now().difference(_challengeStartTime!).inSeconds.clamp(0, 3600);
+    await StorageService.saveWakeHistory(
+      WakeHistoryRecord(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        alarmId: widget.alarm?.id ?? 0,
+        completedAt: DateTime.now(),
+        durationSeconds: durationSec,
+        completedChallenges: challengeCount,
+        onTime: true,
+      ),
+    );
+    final history = await StorageService.loadWakeHistory();
+    final streak = StorageService.getCurrentStreak(history);
+    return streak < 1 ? 1 : streak;
+  }
+
+  String _formatDurationText() {
+    final sec = _challengeStartTime == null
+        ? 0
+        : DateTime.now().difference(_challengeStartTime!).inSeconds.clamp(0, 3600);
+    final m = (sec ~/ 60).toString().padLeft(2, '0');
+    final s = (sec % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
   Widget _buildQueuedChallengeScreen(int index, List<String> tasks) {
-    void advanceToNext() {
+    Future<void> advanceToNext() async {
       if (!mounted) return;
       if (index + 1 < tasks.length) {
         final nextScreen = _buildQueuedChallengeScreen(index + 1, tasks);
@@ -225,12 +294,20 @@ class _RingingScreenState extends State<RingingScreen> {
           MaterialPageRoute(builder: (_) => nextScreen),
         );
       } else {
+        int streakDays = 1;
+        if (!widget.isPreview) {
+          await AlarmService.stopAlarmAndRescheduleIfNeeded(widget.alarm);
+          streakDays = await _recordWakeCompletion(tasks.length);
+        }
+        if (!mounted) return;
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
             builder: (_) => WakeSuccessScreen(
               wakeTimeText: _displayTime,
+              durationText: _formatDurationText(),
               completedChallenges: tasks.length,
               totalChallenges: tasks.length,
+              streakDays: streakDays,
               isPreview: widget.isPreview,
             ),
           ),
@@ -294,7 +371,8 @@ class _RingingScreenState extends State<RingingScreen> {
   String _computeNextSnoozeTimeText() {
     final baseHour = widget.alarm?.hour ?? DateTime.now().hour;
     final baseMinute = widget.alarm?.minute ?? DateTime.now().minute;
-    final totalMinutes = (baseHour * 60 + baseMinute + 5) % (24 * 60);
+    final totalMinutes =
+        (baseHour * 60 + baseMinute + _snoozeMinutes) % (24 * 60);
     final h = (totalMinutes ~/ 60).toString().padLeft(2, '0');
     final m = (totalMinutes % 60).toString().padLeft(2, '0');
     return '$h.$m';
@@ -312,18 +390,31 @@ class _RingingScreenState extends State<RingingScreen> {
       return;
     }
 
-    final maxSnooze =
-        widget.initialSnoozeCount < 1 ? 1 : widget.initialSnoozeCount;
+    if (!widget.isPreview) {
+      AlarmService.snoozeAlarm(
+        widget.alarm,
+        duration: Duration(minutes: _snoozeMinutes),
+      );
+    }
+
+    final maxSnooze = _maxSnooze < 1 ? 1 : _maxSnooze;
     final usedSnooze = (maxSnooze - _snoozeRemaining).clamp(1, maxSnooze);
 
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => SnoozeScreen(
+          remainingDuration: Duration(minutes: _snoozeMinutes),
           nextAlarmTimeText: _computeNextSnoozeTimeText(),
           snoozeUsed: usedSnooze,
           maxSnooze: maxSnooze,
           isPreview: widget.isPreview,
           onSnoozeAgain: () {
+            if (!widget.isPreview) {
+              AlarmService.snoozeAlarm(
+                widget.alarm,
+                duration: Duration(minutes: _snoozeMinutes),
+              );
+            }
             if (mounted && _snoozeRemaining > 0) {
               setState(() {
                 _snoozeRemaining--;
@@ -363,7 +454,7 @@ class _RingingScreenState extends State<RingingScreen> {
                         _buildHeroCard(),
                         const SizedBox(height: 24),
                         Text(
-                          'Selamat $_greeting, ${widget.userName}!',
+                          'Selamat $_greeting, $_resolvedUserName!',
                           style: const TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
@@ -610,7 +701,7 @@ class _RingingScreenState extends State<RingingScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Text(
             canSnooze
-                ? 'Snooze 5 menit · $_snoozeRemaining kesempatan tersisa'
+                ? 'Snooze $_snoozeMinutes menit · $_snoozeRemaining kesempatan tersisa'
                 : 'Kesempatan snooze habis',
             style: TextStyle(
               fontSize: 12.5,

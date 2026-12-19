@@ -80,11 +80,18 @@ class _ChallengeSelectionScreenState extends State<ChallengeSelectionScreen> {
 
   // List ID tantangan yang terpilih (berurutan)
   late List<String> _selectedIds;
+  late List<ChallengeItemUI> _orderedChallenges;
 
   @override
   void initState() {
     super.initState();
     _selectedIds = _normalizeInitialIds(widget.initialSelectedIds);
+    _orderedChallenges = [
+      ..._selectedIds.map(
+        (id) => _allChallenges.firstWhere((c) => c.id == id),
+      ),
+      ..._allChallenges.where((c) => !_selectedIds.contains(c.id)),
+    ];
   }
 
   List<String> _normalizeInitialIds(List<String> rawItems) {
@@ -116,6 +123,27 @@ class _ChallengeSelectionScreenState extends State<ChallengeSelectionScreen> {
       } else {
         _selectedIds.add(id);
       }
+      _syncOrderedChallenges();
+    });
+  }
+
+  void _syncOrderedChallenges() {
+    _orderedChallenges = [
+      ..._selectedIds.map(
+        (id) => _allChallenges.firstWhere((c) => c.id == id),
+      ),
+      ..._orderedChallenges.where((c) => !_selectedIds.contains(c.id)),
+    ];
+  }
+
+  void _handleReorder(int oldIndex, int newIndex) {
+    setState(() {
+      final moved = _orderedChallenges.removeAt(oldIndex);
+      _orderedChallenges.insert(newIndex, moved);
+      _selectedIds = _orderedChallenges
+          .where((c) => _selectedIds.contains(c.id))
+          .map((c) => c.id)
+          .toList();
     });
   }
 
@@ -151,15 +179,42 @@ class _ChallengeSelectionScreenState extends State<ChallengeSelectionScreen> {
               _buildInfoBanner(selectedCount),
               const SizedBox(height: 16),
 
-              // ── Daftar 6 Kartu Tantangan ──
-              ..._allChallenges.map((item) {
-                final isSelected = _selectedIds.contains(item.id);
-                final orderIndex = isSelected ? _selectedIds.indexOf(item.id) + 1 : 0;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _buildChallengeCard(item, isSelected, orderIndex),
-                );
-              }),
+              // ── Daftar 6 Kartu Tantangan (bisa di-tap & digeser urutannya) ──
+              Localizations.override(
+                context: context,
+                delegates: const [DefaultMaterialLocalizations.delegate],
+                child: ReorderableListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  itemCount: _orderedChallenges.length,
+                  onReorderItem: _handleReorder,
+                  proxyDecorator: (child, index, animation) {
+                    return Material(
+                      color: Colors.transparent,
+                      elevation: 4,
+                      borderRadius: BorderRadius.circular(20),
+                      child: child,
+                    );
+                  },
+                  itemBuilder: (context, index) {
+                    final item = _orderedChallenges[index];
+                    final isSelected = _selectedIds.contains(item.id);
+                    final orderIndex =
+                        isSelected ? _selectedIds.indexOf(item.id) + 1 : 0;
+                    return Padding(
+                      key: ValueKey(item.id),
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _buildChallengeCard(
+                        item,
+                        isSelected,
+                        orderIndex,
+                        index,
+                      ),
+                    );
+                  },
+                ),
+              ),
 
               const SizedBox(height: 8),
 
@@ -242,7 +297,12 @@ class _ChallengeSelectionScreenState extends State<ChallengeSelectionScreen> {
     );
   }
 
-  Widget _buildChallengeCard(ChallengeItemUI item, bool isSelected, int orderIndex) {
+  Widget _buildChallengeCard(
+    ChallengeItemUI item,
+    bool isSelected,
+    int orderIndex,
+    int listIndex,
+  ) {
     return GestureDetector(
       onTap: () => _toggleChallenge(item.id),
       child: AnimatedContainer(
@@ -322,11 +382,17 @@ class _ChallengeSelectionScreenState extends State<ChallengeSelectionScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              // Ikon drag handle titik 6 (::: drag icon)
-              const Icon(
-                Icons.drag_indicator_rounded,
-                size: 22,
-                color: Color(0xFF94A3B8),
+              // Ikon drag handle titik 6 (::: drag icon) — bisa digeser langsung
+              ReorderableDragStartListener(
+                index: listIndex,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  child: Icon(
+                    Icons.drag_indicator_rounded,
+                    size: 22,
+                    color: Color(0xFF94A3B8),
+                  ),
+                ),
               ),
             ] else ...[
               // Kotak kosong saat tidak terpilih (rounded checkbox style)

@@ -1,9 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bangunyuk/screen/profile_screen.dart';
 
 void main() {
-  testWidgets('ProfileScreen menampilkan kartu profil, metrik, menu, banner, dan aksi keluar',
+  testWidgets(
+      'ProfileScreen menampilkan kartu profil, metrik, menu backup offline, dan semua menu bisa diklik',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       const MaterialApp(
@@ -12,24 +13,34 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('Profil'), findsOneWidget);
-    expect(find.text('Naya Putri'), findsOneWidget);
-    expect(find.text('naya.putri@email.com'), findsOneWidget);
-    expect(find.text('7 hari'), findsOneWidget);
-    expect(find.text('Streak saat ini'), findsOneWidget);
-    expect(find.text('24 kali'), findsOneWidget);
-    expect(find.text('Berhasil bangun'), findsOneWidget);
-    expect(find.text('Edit profil'), findsOneWidget);
-    expect(find.text('Nama, email, dan avatar'), findsOneWidget);
-    expect(find.text('Pengaturan'), findsOneWidget);
-    expect(find.text('Alarm, notifikasi, dan izin'), findsOneWidget);
-    expect(find.text('Privasi & keamanan'), findsOneWidget);
-    expect(find.text('Kelola data tantangan'), findsOneWidget);
-    expect(find.text('Bantuan'), findsOneWidget);
-    expect(find.text('Panduan & pertanyaan umum'), findsOneWidget);
-    expect(find.text('Bukan sekadar bangun pagi.'), findsOneWidget);
-    expect(find.text('Bangun kebiasaan yang lebih baik.'), findsOneWidget);
-    expect(find.text('Keluar akun'), findsOneWidget);
+    expect(find.text('Sobat Pagi'), findsOneWidget);
+    expect(find.text('Penyimpanan lokal · Offline'), findsOneWidget);
+    expect(find.text('0 hari'), findsOneWidget);
+    expect(find.text('0 kali'), findsOneWidget);
+    expect(find.text('Reset data lokal'), findsNothing);
+
+    // Uji tap Edit profil -> dialog muncul
+    await tester.tap(find.text('Edit profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit nama sapaan'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+
+    // Uji tap Privasi & cadangan data -> sheet muncul
+    await tester.ensureVisible(find.text('Privasi & cadangan data'));
+    await tester.tap(find.text('Privasi & cadangan data'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cadangan & Data Lokal'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    // Uji tap Bantuan -> dialog muncul
+    await tester.ensureVisible(find.text('Bantuan'));
+    await tester.tap(find.text('Bantuan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Panduan BangunYuk'), findsOneWidget);
   });
 }

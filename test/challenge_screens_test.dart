@@ -156,7 +156,12 @@ void main() {
       final expr = texts.firstWhere((t) => t.endsWith('= ?'));
       final clean = expr.replaceAll('= ?', '').trim();
       int answer = 0;
-      if (clean.contains('+')) {
+      if (clean.contains('×') && clean.contains('+')) {
+        final plusParts = clean.split('+');
+        final mulParts = plusParts[0].split('×');
+        answer = int.parse(mulParts[0].trim()) * int.parse(mulParts[1].trim()) +
+            int.parse(plusParts[1].trim());
+      } else if (clean.contains('+')) {
         final parts = clean.split('+');
         answer = int.parse(parts[0].trim()) + int.parse(parts[1].trim());
       } else if (clean.contains('-')) {
@@ -165,6 +170,9 @@ void main() {
       } else if (clean.contains('×')) {
         final parts = clean.split('×');
         answer = int.parse(parts[0].trim()) * int.parse(parts[1].trim());
+      } else if (clean.contains('÷')) {
+        final parts = clean.split('÷');
+        answer = int.parse(parts[0].trim()) ~/ int.parse(parts[1].trim());
       }
       for (final digit in answer.toString().split('')) {
         final digitFinder = find.text(digit).last;

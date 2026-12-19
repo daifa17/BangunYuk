@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/alarm.dart';
+import '../services/alarm_service.dart';
 import '../services/storage_service.dart';
 import '../theme.dart';
 import 'challenge_selection_screen.dart';
@@ -45,6 +46,13 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
   final List<String> _dayLabels = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
 
   bool _snoozeEnabled = true;
+  String _selectedTone = 'Pagi ceria';
+  static const List<String> _toneOptions = [
+    'Pagi ceria',
+    'Mentari lembut',
+    'Kicau burung',
+    'Nada sistem perangkat',
+  ];
 
   // Daftar nama tantangan terpilih (visual)
   List<String> _selectedChallenges = ['Matematika', 'Mengetik kalimat', 'Goyang ponsel'];
@@ -59,6 +67,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
       _selectedHour = alarm.hour;
       _selectedMinute = alarm.minute;
       _snoozeEnabled = alarm.snoozeEnabled;
+      _selectedTone = alarm.tone;
       if (alarm.taskIds.isNotEmpty) {
         _selectedChallenges = List.from(alarm.taskIds);
       }
@@ -500,35 +509,92 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     );
   }
 
+  Future<void> _pickTone() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                child: Text(
+                  'Pilih nada alarm',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              ..._toneOptions.map((tone) {
+                final selected = tone == _selectedTone;
+                return ListTile(
+                  title: Text(
+                    tone,
+                    style: TextStyle(
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  trailing: selected
+                      ? const Icon(Icons.check_rounded,
+                          color: Color(0xFFFF8533))
+                      : null,
+                  onTap: () {
+                    setState(() => _selectedTone = tone);
+                    AlarmService.previewTone(tone);
+                    Navigator.pop(ctx);
+                  },
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSoundRow() {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        children: [
-          Icon(
-            Icons.wb_sunny_outlined,
-            size: 22,
-            color: AppColors.textPrimary,
-          ),
-          SizedBox(width: 12),
-          Text(
-            'Nada: Pagi ceria',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
+    return InkWell(
+      onTap: _pickTone,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.wb_sunny_outlined,
+              size: 22,
               color: AppColors.textPrimary,
             ),
-          ),
-          Spacer(),
-          Text(
-            'Ubah',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+            const SizedBox(width: 12),
+            Text(
+              'Nada: $_selectedTone',
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
             ),
-          ),
-        ],
+            const Spacer(),
+            const Text(
+              'Ubah',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -587,6 +653,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
             taskIds: _selectedChallenges,
             isActive: true,
             snoozeEnabled: _snoozeEnabled,
+            tone: _selectedTone,
           );
 
           await StorageService.saveAlarm(alarm);

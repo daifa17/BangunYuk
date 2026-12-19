@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 import '../theme.dart';
 
 // ═══════════════════════════════════════════════════════════════
@@ -42,8 +46,13 @@ class _ShakeChallengeScreenState extends State<ShakeChallengeScreen>
   static const Color _statusGreen = Color(0xFF15803D);
   static const Color _disabledBtnBg = Color(0xFFE8E5DF);
 
+  static const double _shakeThreshold = 12.0;
+  static const Duration _shakeDebounce = Duration(milliseconds: 220);
+
   late int _shakeCount;
   late AnimationController _shakeController;
+  StreamSubscription<UserAccelerometerEvent>? _shakeSub;
+  DateTime _lastShakeAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
@@ -53,18 +62,48 @@ class _ShakeChallengeScreenState extends State<ShakeChallengeScreen>
       vsync: this,
       duration: const Duration(milliseconds: 260),
     );
+    _startShakeSensor();
+  }
+
+  void _startShakeSensor() {
+    if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return;
+    try {
+      _shakeSub = userAccelerometerEventStream().listen(
+        (event) {
+          if (!mounted || _isCompleted) return;
+          final magnitude = math.sqrt(
+            event.x * event.x + event.y * event.y + event.z * event.z,
+          );
+          if (magnitude <= _shakeThreshold) return;
+
+          final now = DateTime.now();
+          if (now.difference(_lastShakeAt) < _shakeDebounce) return;
+          _lastShakeAt = now;
+          _incrementShake();
+          if (_isCompleted) {
+            _shakeSub?.cancel();
+          }
+        },
+        onError: (_) {},
+      );
+    } catch (_) {
+      // Abaikan jika sensor tidak tersedia di lingkungan uji.
+    }
   }
 
   @override
   void dispose() {
+    _shakeSub?.cancel();
     _shakeController.dispose();
     super.dispose();
   }
 
   bool get _isCompleted => _shakeCount >= widget.targetShakes;
 
-  /// Pemicu simulasi lokal UI untuk menguji pertambahan hitungan goyangan.
-  void _simulateShake() {
+  bool get _allowTapSimulation =>
+      widget.isPreview || kIsWeb || (!Platform.isAndroid && !Platform.isIOS);
+
+  void _incrementShake() {
     if (_isCompleted) return;
     _shakeController.forward(from: 0);
     setState(() {
@@ -192,7 +231,7 @@ class _ShakeChallengeScreenState extends State<ShakeChallengeScreen>
         : 1.0;
 
     return GestureDetector(
-      onTap: _simulateShake,
+      onTap: _allowTapSimulation ? _incrementShake : null,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(24, 34, 24, 28),

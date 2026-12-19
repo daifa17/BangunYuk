@@ -1,4 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+import 'package:camera/camera.dart';
+import 'package:flutter/material.dart';
+import 'package:sensors_plus/sensors_plus.dart';
+import '../models/wake_history.dart';
+import '../services/alarm_service.dart';
+import '../services/storage_service.dart';
 import '../theme.dart';
 
 // ═══════════════════════════════════════════════════════════════
@@ -29,11 +35,166 @@ class _SettingsScreenState extends State<SettingsScreen> {
   double _alarmVolume = 0.8;
   String _snoozeOption = '5 menit · maksimal 3 kali';
   bool _nightReminderEnabled = true;
+  int _bedtimeHour = 22;
+  int _bedtimeMinute = 0;
+  String _cameraPermissionText = 'Diizinkan · depan & belakang';
+  String _sensorPermissionText = 'Diizinkan';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    final saved = await StorageService.loadSettings();
+    if (!mounted) return;
+    setState(() {
+      _selectedTone = saved.tone;
+      _alarmVolume = saved.volume;
+      _snoozeOption = saved.snoozeOption;
+      _nightReminderEnabled = saved.bedtimeReminderEnabled;
+      _bedtimeHour = saved.bedtimeHour;
+      _bedtimeMinute = saved.bedtimeMinute;
+    });
+  }
+
+  String get _bedtimeText =>
+      '${_bedtimeHour.toString().padLeft(2, '0')}.${_bedtimeMinute.toString().padLeft(2, '0')}';
+
+  Future<void> _pickBedtime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _bedtimeHour, minute: _bedtimeMinute),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _bedtimeHour = picked.hour;
+      _bedtimeMinute = picked.minute;
+    });
+  }
+
+  Future<void> _showPermissionDialog({
+    required String title,
+    required String description,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(20)),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w700, color: _inkDark),
+        ),
+        content: Text(
+          description,
+          style: const TextStyle(fontSize: 13.5, color: _mutedText),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Tutup', style: TextStyle(color: _mutedText)),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await AlarmService.openAppSettings();
+            },
+            child: const Text(
+              'Buka Setelan HP',
+              style: TextStyle(
+                color: _ctaOrange,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _checkCameraPermission() async {
+    try {
+      final cameras = await availableCameras();
+      if (!mounted) return;
+      final hasFront =
+          cameras.any((c) => c.lensDirection == CameraLensDirection.front);
+      final hasBack =
+          cameras.any((c) => c.lensDirection == CameraLensDirection.back);
+      final status = cameras.isEmpty
+          ? 'Kamera tidak tersedia / belum diizinkan'
+          : (hasFront && hasBack
+              ? 'Diizinkan · depan & belakang'
+              : 'Kamera tersedia (${cameras.length})');
+      setState(() => _cameraPermissionText = status);
+      await _showPermissionDialog(
+        title: 'Izin Kamera',
+        description:
+            'Status saat ini: $status.\n\nAndroid tidak mengizinkan aplikasi mengubah izin secara langsung dari dalam app. Gunakan tombol di bawah untuk membuka Setelan HP jika ingin mengubah izin kamera.',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _cameraPermissionText = 'Periksa izin kamera di setelan HP');
+      await _showPermissionDialog(
+        title: 'Izin Kamera',
+        description:
+            'Izin kamera belum aktif. Buka Setelan HP untuk mengizinkan akses kamera.',
+      );
+    }
+  }
+
+  Future<void> _checkMotionSensor() async {
+    try {
+      await accelerometerEventStream()
+          .first
+          .timeout(const Duration(seconds: 2));
+      if (!mounted) return;
+      setState(() => _sensorPermissionText = 'Diizinkan · aktif');
+      await _showPermissionDialog(
+        title: 'Izin Sensor Gerak',
+        description:
+            'Status saat ini: Sensor gerak aktif.\n\nKamu juga dapat memeriksa izin Aktivitas Fisik & Baterai di Setelan HP lewat tombol di bawah.',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _sensorPermissionText = 'Tidak terdeteksi / butuh izin');
+      await _showPermissionDialog(
+        title: 'Izin Sensor Gerak',
+        description:
+            'Sensor gerak tidak merespons di perangkat ini. Periksa izin aplikasi di Setelan HP.',
+      );
+    }
+  }
+
+  Future<void> _saveSettings() async {
+    await StorageService.saveSettings(
+      UserSettings(
+        tone: _selectedTone,
+        volume: _alarmVolume,
+        snoozeOption: _snoozeOption,
+        bedtimeReminderEnabled: _nightReminderEnabled,
+        bedtimeHour: _bedtimeHour,
+        bedtimeMinute: _bedtimeMinute,
+      ),
+    );
+    // Sinkronkan ulang alarm aktif agar volume & nada baru langsung berlaku.
+    final alarms = await StorageService.loadAlarms();
+    for (final alarm in alarms) {
+      final updated = alarm.copyWith(tone: _selectedTone);
+      await StorageService.saveAlarm(updated);
+    }
+    if (!mounted) return;
+    Navigator.pop(context, true);
+  }
 
   static const List<String> _toneOptions = [
     'Pagi ceria',
     'Mentari lembut',
     'Kicau burung',
+    'Nada sistem perangkat',
   ];
 
   static const List<String> _snoozeOptions = [
@@ -41,18 +202,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     '10 menit · maksimal 2 kali',
     '3 menit · maksimal 3 kali',
   ];
-
-  void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
-        ),
-      ),
-    );
-  }
 
   Future<void> _pickOption({
     required String title,
@@ -205,13 +354,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children: [
         _buildChevronRow(
           icon: Icons.wb_sunny_outlined,
-          title: 'Nada default',
+          title: 'Nada alarm',
           subtitle: _selectedTone,
           onTap: () => _pickOption(
-            title: 'Pilih nada default',
+            title: 'Pilih nada alarm',
             options: _toneOptions,
             currentValue: _selectedTone,
-            onSelected: (val) => setState(() => _selectedTone = val),
+            onSelected: (val) {
+              setState(() => _selectedTone = val);
+              AlarmService.previewTone(val, volume: _alarmVolume);
+            },
           ),
         ),
         const SizedBox(height: 14),
@@ -296,62 +448,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return _buildSectionCard(
       sectionTitle: 'IZIN & PENGINGAT',
       children: [
-        Row(
-          children: [
-            const Icon(
-              Icons.notifications_none_rounded,
-              size: 22,
-              color: _inkDark,
-            ),
-            const SizedBox(width: 16),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Pengingat malam',
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      color: _inkDark,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Siap-siap tidur pukul 22.00',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: _mutedText,
-                    ),
-                  ),
-                ],
+        InkWell(
+          onTap: _pickBedtime,
+          borderRadius: BorderRadius.circular(12),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.notifications_none_rounded,
+                size: 22,
+                color: _inkDark,
               ),
-            ),
-            Switch(
-              value: _nightReminderEnabled,
-              activeThumbColor: Colors.white,
-              activeTrackColor: AppColors.activeGreen,
-              onChanged: (val) {
-                setState(() {
-                  _nightReminderEnabled = val;
-                });
-              },
-            ),
-          ],
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Pengingat malam',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: _inkDark,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Siap-siap tidur pukul $_bedtimeText (ketuk untuk ubah)',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: _mutedText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: _nightReminderEnabled,
+                activeThumbColor: Colors.white,
+                activeTrackColor: AppColors.activeGreen,
+                onChanged: (val) {
+                  setState(() {
+                    _nightReminderEnabled = val;
+                  });
+                },
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         _buildChevronRow(
           icon: Icons.camera_alt_outlined,
           title: 'Izin kamera',
-          subtitle: 'Diizinkan · depan & belakang',
-          onTap: () => _showSnackBar('Status izin kamera: Diizinkan.'),
+          subtitle: _cameraPermissionText,
+          onTap: _checkCameraPermission,
         ),
         const SizedBox(height: 16),
         _buildChevronRow(
           icon: Icons.shield_outlined,
           title: 'Izin sensor gerak',
-          subtitle: 'Diizinkan',
-          onTap: () => _showSnackBar('Status izin sensor gerak: Diizinkan.'),
+          subtitle: _sensorPermissionText,
+          onTap: _checkMotionSensor,
         ),
       ],
     );
@@ -363,9 +519,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       decoration: BoxDecoration(
-        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.cardBorder),
         boxShadow: const [
@@ -376,21 +530,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            sectionTitle,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.9,
-              color: _mutedText,
-            ),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                sectionTitle,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.9,
+                  color: _mutedText,
+                ),
+              ),
+              const SizedBox(height: 14),
+              ...children,
+            ],
           ),
-          const SizedBox(height: 14),
-          ...children,
-        ],
+        ),
       ),
     );
   }
@@ -452,10 +614,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         color: _noteBg,
         borderRadius: BorderRadius.circular(18),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             'Agar alarm selalu siap',
             style: TextStyle(
               fontSize: 14.5,
@@ -463,13 +625,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
               color: _inkDark,
             ),
           ),
-          SizedBox(height: 6),
-          Text(
+          const SizedBox(height: 6),
+          const Text(
             'Aktifkan izin notifikasi dan pengecualian optimasi baterai di pengaturan perangkat.',
             style: TextStyle(
               fontSize: 12.5,
               height: 1.45,
               color: _mutedText,
+            ),
+          ),
+          const SizedBox(height: 10),
+          InkWell(
+            onTap: AlarmService.openLockScreenAlarmSettings,
+            borderRadius: BorderRadius.circular(8),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.lock_open_rounded, size: 16, color: _ctaOrange),
+                  SizedBox(width: 6),
+                  Text(
+                    'Atur izin layar terkunci',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _ctaOrange,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -482,9 +667,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       width: double.infinity,
       height: 54,
       child: ElevatedButton(
-        onPressed: () {
-          _showSnackBar('Pengaturan lokal disimpan.');
-        },
+        onPressed: _saveSettings,
         style: ElevatedButton.styleFrom(
           backgroundColor: _ctaOrange,
           foregroundColor: _inkDark,

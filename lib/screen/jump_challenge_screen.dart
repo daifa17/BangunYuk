@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 import '../theme.dart';
 
 // ═══════════════════════════════════════════════════════════════
@@ -42,8 +46,17 @@ class _JumpChallengeScreenState extends State<JumpChallengeScreen>
   static const Color _statusGreen = Color(0xFF15803D);
   static const Color _disabledBtnBg = Color(0xFFE8E5DF);
 
+  static const double _freeFallThreshold = 6.5; // fase melayang
+  static const double _impactThreshold = 16.5; // mendarat setelah melayang
+  static const double _strongJumpImpact = 20.5; // lonjakan langsung jika sampling melewatkan fase melayang
+  static const Duration _freeFallWindow = Duration(milliseconds: 1000);
+  static const Duration _jumpCooldown = Duration(milliseconds: 550);
+
   late int _jumpCount;
   late AnimationController _jumpController;
+  StreamSubscription<AccelerometerEvent>? _jumpSub;
+  DateTime? _freeFallAt;
+  DateTime _lastJumpAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
@@ -53,18 +66,60 @@ class _JumpChallengeScreenState extends State<JumpChallengeScreen>
       vsync: this,
       duration: const Duration(milliseconds: 280),
     );
+    _startJumpSensor();
+  }
+
+  void _startJumpSensor() {
+    if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return;
+    try {
+      _jumpSub = accelerometerEventStream().listen(
+        (event) {
+          if (!mounted || _isCompleted) return;
+          final magnitude = math.sqrt(
+            event.x * event.x + event.y * event.y + event.z * event.z,
+          );
+          final now = DateTime.now();
+
+          if (magnitude < _freeFallThreshold) {
+            _freeFallAt = now;
+            return;
+          }
+
+          final isFreeFallImpact = _freeFallAt != null &&
+              now.difference(_freeFallAt!) <= _freeFallWindow &&
+              magnitude > _impactThreshold;
+          final isStrongImpact = magnitude > _strongJumpImpact;
+
+          if (isFreeFallImpact || isStrongImpact) {
+            _freeFallAt = null;
+            if (now.difference(_lastJumpAt) < _jumpCooldown) return;
+            _lastJumpAt = now;
+            _incrementJump();
+            if (_isCompleted) {
+              _jumpSub?.cancel();
+            }
+          }
+        },
+        onError: (_) {},
+      );
+    } catch (_) {
+      // Abaikan jika sensor tidak tersedia di lingkungan uji.
+    }
   }
 
   @override
   void dispose() {
+    _jumpSub?.cancel();
     _jumpController.dispose();
     super.dispose();
   }
 
   bool get _isCompleted => _jumpCount >= widget.targetJumps;
 
-  /// Pemicu simulasi lokal UI untuk menguji pertambahan hitungan lompatan.
-  void _simulateJump() {
+  bool get _allowTapSimulation =>
+      widget.isPreview || kIsWeb || (!Platform.isAndroid && !Platform.isIOS);
+
+  void _incrementJump() {
     if (_isCompleted) return;
     _jumpController.forward(from: 0);
     setState(() {
@@ -189,7 +244,7 @@ class _JumpChallengeScreenState extends State<JumpChallengeScreen>
 
   Widget _buildJumpCounterCard() {
     return GestureDetector(
-      onTap: _simulateJump,
+      onTap: _allowTapSimulation ? _incrementJump : null,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(24, 34, 24, 28),

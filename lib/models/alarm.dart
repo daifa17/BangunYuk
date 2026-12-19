@@ -12,6 +12,7 @@ class Alarm {
   final List<String> taskIds; // ID teknis misi, misal: ['math', 'typing']
   final bool isActive;
   final bool snoozeEnabled;
+  final String tone;
 
   const Alarm({
     required this.id,
@@ -22,6 +23,7 @@ class Alarm {
     required this.taskIds,
     this.isActive = true,
     this.snoozeEnabled = true,
+    this.tone = 'Pagi ceria',
   });
 
   // ── Helper Getter untuk Integrasi Frontend (Orang 2) ──
@@ -69,6 +71,7 @@ class Alarm {
     List<String>? taskIds,
     bool? isActive,
     bool? snoozeEnabled,
+    String? tone,
   }) {
     return Alarm(
       id: id ?? this.id,
@@ -79,6 +82,7 @@ class Alarm {
       taskIds: taskIds ?? this.taskIds,
       isActive: isActive ?? this.isActive,
       snoozeEnabled: snoozeEnabled ?? this.snoozeEnabled,
+      tone: tone ?? this.tone,
     );
   }
 
@@ -92,6 +96,7 @@ class Alarm {
     'taskIds': taskIds,
     'isActive': isActive,
     'snoozeEnabled': snoozeEnabled,
+    'tone': tone,
   };
 
   factory Alarm.fromJson(Map<String, dynamic> json) => Alarm(
@@ -111,5 +116,6 @@ class Alarm {
         [],
     isActive: json['isActive'] as bool? ?? true,
     snoozeEnabled: json['snoozeEnabled'] as bool? ?? true,
+    tone: json['tone'] as String? ?? 'Pagi ceria',
   );
 }

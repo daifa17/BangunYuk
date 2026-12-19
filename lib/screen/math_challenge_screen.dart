@@ -55,6 +55,7 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
   static const Color _wrongRedBg = Color(0xFFFEE2E2);
 
   final math.Random _random = math.Random();
+  final Set<String> _askedExpressions = {};
   late _MathQuestion _currentQuestion;
 
   int _correctCount = 0;
@@ -66,7 +67,7 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
   @override
   void initState() {
     super.initState();
-    _currentQuestion = _generateQuestion(isInitial: true);
+    _currentQuestion = _generateQuestion();
   }
 
   @override
@@ -75,24 +76,46 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
     super.dispose();
   }
 
-  _MathQuestion _generateQuestion({bool isInitial = false}) {
-    if (isInitial) {
-      return const _MathQuestion(expression: '12 + 8 = ?', answer: 20);
+  _MathQuestion _generateQuestion() {
+    for (var attempt = 0; attempt < 10; attempt++) {
+      final q = _buildRandomQuestion();
+      if (_askedExpressions.add(q.expression) || attempt == 9) {
+        return q;
+      }
     }
+    return _buildRandomQuestion();
+  }
 
-    final op = _random.nextInt(3);
+  _MathQuestion _buildRandomQuestion() {
+    final op = _random.nextInt(5);
     if (op == 0) {
-      final a = 10 + _random.nextInt(25);
-      final b = 5 + _random.nextInt(20);
+      final a = 12 + _random.nextInt(45);
+      final b = 8 + _random.nextInt(35);
       return _MathQuestion(expression: '$a + $b = ?', answer: a + b);
     } else if (op == 1) {
-      final a = 15 + _random.nextInt(25);
-      final b = 3 + _random.nextInt(12);
+      final a = 25 + _random.nextInt(55);
+      final b = 6 + _random.nextInt(20);
       return _MathQuestion(expression: '$a - $b = ?', answer: a - b);
-    } else {
-      final a = 3 + _random.nextInt(7);
-      final b = 2 + _random.nextInt(8);
+    } else if (op == 2) {
+      final a = 3 + _random.nextInt(10);
+      final b = 3 + _random.nextInt(9);
       return _MathQuestion(expression: '$a × $b = ?', answer: a * b);
+    } else if (op == 3) {
+      final divisor = 2 + _random.nextInt(8);
+      final quotient = 3 + _random.nextInt(10);
+      final dividend = divisor * quotient;
+      return _MathQuestion(
+        expression: '$dividend ÷ $divisor = ?',
+        answer: quotient,
+      );
+    } else {
+      final a = 2 + _random.nextInt(7);
+      final b = 2 + _random.nextInt(6);
+      final c = 3 + _random.nextInt(15);
+      return _MathQuestion(
+        expression: '$a × $b + $c = ?',
+        answer: a * b + c,
+      );
     }
   }
 

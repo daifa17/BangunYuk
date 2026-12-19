@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../theme.dart';
 
@@ -44,6 +45,13 @@ class _TypingChallengeScreenState extends State<TypingChallengeScreen> {
     'Aku siap menyambut pagi yang luar biasa.',
     'Hari ini penuh peluang untuk bertumbuh.',
     'Bangun lebih awal, melangkah lebih pasti.',
+    'Setiap pagi adalah kesempatan baru yang berharga.',
+    'Fokus pada langkah kecil yang membuatmu maju.',
+    'Pikiran tenang membawa energi baik sepanjang hari.',
+    'Mulai hari dengan senyum dan semangat baru.',
+    'Disiplin pagi ini adalah hadiah untuk dirimu.',
+    'Tubuh segar, pikiran jernih, siap berkarya.',
+    'Jangan tunda mimpi besarmu hari ini.',
   ];
 
   static const List<String> _row1Letters = [
@@ -77,7 +85,7 @@ class _TypingChallengeScreenState extends State<TypingChallengeScreen> {
     final custom = widget.targetSentence?.trim();
     _target = (custom != null && custom.isNotEmpty)
         ? custom
-        : _sampleSentences.first;
+        : _sampleSentences[math.Random().nextInt(_sampleSentences.length)];
   }
 
   bool get _isExactMatch => _typedText == _target;
@@ -405,62 +413,70 @@ class _TypingChallengeScreenState extends State<TypingChallengeScreen> {
     final row2 = _isSymbolMode ? _row2Symbols : _row2Letters;
     final row3 = _isSymbolMode ? _row3Symbols : _row3Letters;
 
-    return Column(
-      children: [
-        _buildCharRow(row1),
-        const SizedBox(height: 8),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: _isSymbolMode ? 8 : 14),
-          child: _buildCharRow(row2),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            if (!_isSymbolMode) ...[
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3EFE8),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          _buildCharRow(row1),
+          const SizedBox(height: 9),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: _isSymbolMode ? 6 : 12),
+            child: _buildCharRow(row2),
+          ),
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              if (!_isSymbolMode) ...[
+                _buildUtilityKey(
+                  width: 46,
+                  icon: _isShiftActive
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_upward_outlined,
+                  bgColor:
+                      _isShiftActive ? const Color(0xFFFFE4B8) : _keyMutedBg,
+                  onTap: _onToggleShift,
+                ),
+                const SizedBox(width: 5),
+              ],
+              Expanded(child: _buildCharRow(row3)),
+              if (!_isSymbolMode) ...[
+                const SizedBox(width: 5),
+                _buildCharKey('.', width: 38),
+              ],
+            ],
+          ),
+          const SizedBox(height: 9),
+          Row(
+            children: [
               _buildUtilityKey(
-                width: 40,
-                icon: _isShiftActive
-                    ? Icons.arrow_upward_rounded
-                    : Icons.arrow_upward_outlined,
-                bgColor: _isShiftActive ? const Color(0xFFFFE4B8) : _keyMutedBg,
-                onTap: _onToggleShift,
-              ),
-              const SizedBox(width: 6),
-            ],
-            Expanded(child: _buildCharRow(row3)),
-            if (!_isSymbolMode) ...[
-              const SizedBox(width: 6),
-              _buildCharKey('.', width: 34),
-            ],
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            _buildUtilityKey(
-              width: 56,
-              label: _isSymbolMode ? 'ABC' : '123',
-              bgColor: _keyMutedBg,
-              onTap: _onToggleSymbolMode,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _buildUtilityKey(
-                label: 'spasi',
+                width: 62,
+                label: _isSymbolMode ? 'ABC' : '123',
                 bgColor: _keyMutedBg,
-                onTap: _onSpaceTap,
+                onTap: _onToggleSymbolMode,
               ),
-            ),
-            const SizedBox(width: 8),
-            _buildUtilityKey(
-              width: 56,
-              icon: Icons.backspace_outlined,
-              bgColor: _keyMutedBg,
-              onTap: _onBackspaceTap,
-            ),
-          ],
-        ),
-      ],
+              const SizedBox(width: 6),
+              Expanded(
+                child: _buildUtilityKey(
+                  label: 'spasi',
+                  bgColor: AppColors.surface,
+                  onTap: _onSpaceTap,
+                ),
+              ),
+              const SizedBox(width: 6),
+              _buildUtilityKey(
+                width: 62,
+                icon: Icons.backspace_outlined,
+                bgColor: _keyMutedBg,
+                onTap: _onBackspaceTap,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -469,7 +485,7 @@ class _TypingChallengeScreenState extends State<TypingChallengeScreen> {
       children: List.generate(chars.length, (index) {
         return Expanded(
           child: Padding(
-            padding: EdgeInsets.only(right: index == chars.length - 1 ? 0 : 5),
+            padding: EdgeInsets.only(right: index == chars.length - 1 ? 0 : 4),
             child: _buildCharKey(chars[index]),
           ),
         );
@@ -489,7 +505,7 @@ class _TypingChallengeScreenState extends State<TypingChallengeScreen> {
         borderRadius: BorderRadius.circular(10),
         child: Container(
           width: width,
-          height: 44,
+          height: 52,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
@@ -505,7 +521,7 @@ class _TypingChallengeScreenState extends State<TypingChallengeScreen> {
           child: Text(
             displayChar,
             style: const TextStyle(
-              fontSize: 17,
+              fontSize: 20,
               fontWeight: FontWeight.w500,
               color: _inkDark,
             ),
@@ -530,20 +546,20 @@ class _TypingChallengeScreenState extends State<TypingChallengeScreen> {
         borderRadius: BorderRadius.circular(10),
         child: Container(
           width: width,
-          height: 44,
+          height: 52,
           alignment: Alignment.center,
           child: label != null
               ? Text(
                   label,
                   style: const TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: _inkDark,
                   ),
                 )
               : Icon(
                   icon,
-                  size: 19,
+                  size: 22,
                   color: _inkDark,
                 ),
         ),

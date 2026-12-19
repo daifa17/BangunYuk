@@ -4,8 +4,11 @@
 // ═══════════════════════════════════════════════════════════════
 
 import 'dart:convert';
+import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/alarm.dart';
+import '../models/wake_history.dart';
+import 'alarm_service.dart';
 
 class NextAlarmInfo {
   final Alarm alarm;
@@ -21,6 +24,9 @@ class NextAlarmInfo {
 
 class StorageService {
   static const String _alarmStorageKey = 'bangunyuk_alarms_v1';
+  static const String _historyStorageKey = 'bangunyuk_wake_history_v1';
+  static const String _settingsStorageKey = 'bangunyuk_user_settings_v1';
+  static const String _profileStorageKey = 'bangunyuk_user_profile_v1';
 
   /// 1. Mengambil semua alarm yang tersimpan dari SharedPreferences.
   /// Otomatis diurutkan berdasarkan jam dan menit (paling pagi di atas).
@@ -63,6 +69,7 @@ class StorageService {
     }
 
     await _saveAll(alarms);
+    await AlarmService.scheduleAlarm(alarm);
   }
 
   /// 3. Mengubah status aktif/nonaktif alarm (toggle Switch di HomeScreen).
@@ -72,6 +79,11 @@ class StorageService {
     if (index >= 0) {
       alarms[index] = alarms[index].copyWith(isActive: isActive);
       await _saveAll(alarms);
+      if (isActive) {
+        await AlarmService.scheduleAlarm(alarms[index]);
+      } else {
+        await AlarmService.cancelAlarm(id);
+      }
     }
   }
 
@@ -80,6 +92,7 @@ class StorageService {
     final alarms = await loadAlarms();
     alarms.removeWhere((a) => a.id == id);
     await _saveAll(alarms);
+    await AlarmService.cancelAlarm(id);
   }
 
   /// 5. Menghitung dan mencari alarm aktif berikutnya yang paling dekat dengan waktu saat ini.
@@ -93,7 +106,7 @@ class StorageService {
     Duration? minDiff;
 
     for (final alarm in activeAlarms) {
-      final scheduled = _calculateNextTriggerTime(alarm, now);
+      final scheduled = calculateNextTriggerTime(alarm, now);
       final diff = scheduled.difference(now);
 
       if (minDiff == null || diff < minDiff) {
@@ -135,8 +148,8 @@ class StorageService {
     );
   }
 
-  // ── Helper Privat: Hitung waktu berdering berikutnya untuk sebuah alarm ──
-  static DateTime _calculateNextTriggerTime(Alarm alarm, DateTime now) {
+  // ── Helper Publik: Hitung waktu berdering berikutnya untuk sebuah alarm ──
+  static DateTime calculateNextTriggerTime(Alarm alarm, DateTime now) {
     if (alarm.repeatDays.isEmpty) {
       // Alarm sekali bunyi:
       var candidate = DateTime(now.year, now.month, now.day, alarm.hour, alarm.minute);
@@ -175,5 +188,237 @@ class StorageService {
     final prefs = await SharedPreferences.getInstance();
     final jsonList = alarms.map((a) => a.toJson()).toList();
     await prefs.setString(_alarmStorageKey, jsonEncode(jsonList));
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // FLOW 3: Riwayat Bangun, Streak, Pengaturan, dan Profil
+  // ═══════════════════════════════════════════════════════════════
+
+  static Future<List<WakeHistoryRecord>> loadWakeHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_historyStorageKey);
+    if (raw == null || raw.isEmpty) return [];
+
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      final records = decoded
+          .map((e) => WakeHistoryRecord.fromJson(e as Map<String, dynamic>))
+          .toList();
+      records.sort((a, b) => a.completedAt.compareTo(b.completedAt));
+      return records;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> saveWakeHistory(WakeHistoryRecord record) async {
+    final history = await loadWakeHistory();
+    history.add(record);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _historyStorageKey,
+      jsonEncode(history.map((r) => r.toJson()).toList()),
+    );
+  }
+
+  static int getCurrentStreak(List<WakeHistoryRecord> history) {
+    final successDays = history
+        .where((r) => r.onTime)
+        .map((r) => DateTime(r.completedAt.year, r.completedAt.month, r.completedAt.day))
+        .toSet();
+    if (successDays.isEmpty) return 0;
+
+    final now = DateTime.now();
+    var cursor = DateTime(now.year, now.month, now.day);
+    if (!successDays.contains(cursor)) {
+      cursor = cursor.subtract(const Duration(days: 1));
+      if (!successDays.contains(cursor)) return 0;
+    }
+
+    var streak = 0;
+    while (successDays.contains(cursor)) {
+      streak++;
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+    return streak;
+  }
+
+  static int getLongestStreak(List<WakeHistoryRecord> history) {
+    final days = history
+        .where((r) => r.onTime)
+        .map((r) => DateTime(r.completedAt.year, r.completedAt.month, r.completedAt.day))
+        .toSet()
+        .toList()
+      ..sort();
+    if (days.isEmpty) return 0;
+
+    var longest = 1;
+    var current = 1;
+    for (var i = 1; i < days.length; i++) {
+      if (days[i].difference(days[i - 1]).inDays == 1) {
+        current++;
+        if (current > longest) longest = current;
+      } else {
+        current = 1;
+      }
+    }
+    return longest;
+  }
+
+  static int getTotalSuccessDays(List<WakeHistoryRecord> history) {
+    return history
+        .where((r) => r.onTime)
+        .map((r) => DateTime(r.completedAt.year, r.completedAt.month, r.completedAt.day))
+        .toSet()
+        .length;
+  }
+
+  static String getAverageWakeTimeText(List<WakeHistoryRecord> history) {
+    if (history.isEmpty) return '--.--';
+    final totalMinutes = history.fold<int>(
+      0,
+      (sum, r) => sum + (r.completedAt.hour * 60 + r.completedAt.minute),
+    );
+    final avg = (totalMinutes / history.length).round();
+    final h = (avg ~/ 60).toString().padLeft(2, '0');
+    final m = (avg % 60).toString().padLeft(2, '0');
+    return '$h.$m';
+  }
+
+  static Future<UserSettings> loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_settingsStorageKey);
+    if (raw == null || raw.isEmpty) return const UserSettings();
+    try {
+      return UserSettings.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return const UserSettings();
+    }
+  }
+
+  static Future<void> saveSettings(UserSettings settings) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_settingsStorageKey, jsonEncode(settings.toJson()));
+  }
+
+  static Future<UserProfile> loadProfile() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_profileStorageKey);
+    if (raw == null || raw.isEmpty) return const UserProfile();
+    try {
+      return UserProfile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return const UserProfile();
+    }
+  }
+
+  static Future<void> saveProfile(UserProfile profile) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_profileStorageKey, jsonEncode(profile.toJson()));
+  }
+
+  /// Mengekspor seluruh data lokal menjadi JSON string terformat.
+  static Future<String> exportBackupJson() async {
+    final alarms = await loadAlarms();
+    final history = await loadWakeHistory();
+    final settings = await loadSettings();
+    final profile = await loadProfile();
+
+    final payload = {
+      'app': 'BangunYuk',
+      'version': 1,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'profile': profile.toJson(),
+      'settings': settings.toJson(),
+      'alarms': alarms.map((a) => a.toJson()).toList(),
+      'wakeHistory': history.map((h) => h.toJson()).toList(),
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  /// Menyimpan file cadangan `.json` ke folder Download (atau temp jika gagal).
+  static Future<String?> exportBackupToFile() async {
+    final jsonText = await exportBackupJson();
+    final stamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .split('.')
+        .first;
+    final fileName = 'bangunyuk_backup_$stamp.json';
+
+    final candidates = <Directory>[
+      if (Platform.isAndroid) Directory('/storage/emulated/0/Download'),
+      Directory.systemTemp,
+    ];
+
+    for (final dir in candidates) {
+      try {
+        if (await dir.exists()) {
+          final file = File('${dir.path}${Platform.pathSeparator}$fileName');
+          await file.writeAsString(jsonText);
+          return file.path;
+        }
+      } catch (_) {
+        // Lanjut ke fallback berikutnya.
+      }
+    }
+    return null;
+  }
+
+  /// Memulihkan data dari JSON cadangan dan menyinkronkan alarm native.
+  static Future<bool> importBackupJson(String rawJson) async {
+    try {
+      final decoded = jsonDecode(rawJson) as Map<String, dynamic>;
+      final prefs = await SharedPreferences.getInstance();
+
+      if (decoded['profile'] is Map<String, dynamic>) {
+        final profile =
+            UserProfile.fromJson(decoded['profile'] as Map<String, dynamic>);
+        await prefs.setString(
+            _profileStorageKey, jsonEncode(profile.toJson()));
+      }
+
+      if (decoded['settings'] is Map<String, dynamic>) {
+        final settings =
+            UserSettings.fromJson(decoded['settings'] as Map<String, dynamic>);
+        await prefs.setString(
+            _settingsStorageKey, jsonEncode(settings.toJson()));
+      }
+
+      if (decoded['alarms'] is List<dynamic>) {
+        final alarms = (decoded['alarms'] as List<dynamic>)
+            .map((e) => Alarm.fromJson(e as Map<String, dynamic>))
+            .toList();
+        await _saveAll(alarms);
+        await AlarmService.syncAllAlarms(alarms);
+      }
+
+      if (decoded['wakeHistory'] is List<dynamic>) {
+        final history = (decoded['wakeHistory'] as List<dynamic>)
+            .map((e) => WakeHistoryRecord.fromJson(e as Map<String, dynamic>))
+            .toList();
+        await prefs.setString(
+          _historyStorageKey,
+          jsonEncode(history.map((r) => r.toJson()).toList()),
+        );
+      }
+
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Menghapus seluruh data lokal & membatalkan semua alarm terjadwal.
+  static Future<void> clearAllData() async {
+    final alarms = await loadAlarms();
+    for (final alarm in alarms) {
+      await AlarmService.cancelAlarm(alarm.id);
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_alarmStorageKey);
+    await prefs.remove(_historyStorageKey);
+    await prefs.remove(_settingsStorageKey);
+    await prefs.remove(_profileStorageKey);
   }
 }
