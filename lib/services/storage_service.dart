@@ -322,6 +322,7 @@ class StorageService {
   static Future<void> saveProfile(UserProfile profile) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_profileStorageKey, jsonEncode(profile.toJson()));
+    alarmsVersion.value++;
   }
 
   /// Mengekspor seluruh data lokal menjadi JSON string terformat.

@@ -201,6 +201,7 @@ class _RingingScreenState extends State<RingingScreen> {
         await AlarmService.stopAlarmAndRescheduleIfNeeded(widget.alarm);
         streakDays = await _recordWakeCompletion(0);
       }
+      final nextAlarmText = await _loadNextAlarmText();
       if (!mounted) return;
       final finished = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
@@ -210,6 +211,7 @@ class _RingingScreenState extends State<RingingScreen> {
             completedChallenges: tasks.length,
             totalChallenges: tasks.length,
             streakDays: streakDays,
+            nextAlarmText: nextAlarmText,
             isPreview: widget.isPreview,
           ),
         ),
@@ -257,6 +259,35 @@ class _RingingScreenState extends State<RingingScreen> {
     }
   }
 
+  Future<String> _loadNextAlarmText() async {
+    final alarms = await StorageService.loadAlarms();
+    final nextInfo = StorageService.getNextAlarm(alarms);
+    if (nextInfo == null) {
+      return 'Tidak ada';
+    }
+    final nextTime = DateTime.now().add(nextInfo.remaining);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final targetDay = DateTime(nextTime.year, nextTime.month, nextTime.day);
+    final diffDays = targetDay.difference(today).inDays;
+
+    const hari = [
+      'Senin',
+      'Selasa',
+      'Rabu',
+      'Kamis',
+      'Jumat',
+      'Sabtu',
+      'Minggu',
+    ];
+    final dayLabel = diffDays == 0
+        ? 'Hari ini'
+        : (diffDays == 1 ? 'Besok' : hari[nextTime.weekday - 1]);
+    final hh = nextInfo.alarm.hour.toString().padLeft(2, '0');
+    final mm = nextInfo.alarm.minute.toString().padLeft(2, '0');
+    return '$dayLabel, $hh.$mm';
+  }
+
   Future<int> _recordWakeCompletion(int challengeCount) async {
     final durationSec = _challengeStartTime == null
         ? 0
@@ -299,6 +330,7 @@ class _RingingScreenState extends State<RingingScreen> {
           await AlarmService.stopAlarmAndRescheduleIfNeeded(widget.alarm);
           streakDays = await _recordWakeCompletion(tasks.length);
         }
+        final nextAlarmText = await _loadNextAlarmText();
         if (!mounted) return;
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
@@ -308,6 +340,7 @@ class _RingingScreenState extends State<RingingScreen> {
               completedChallenges: tasks.length,
               totalChallenges: tasks.length,
               streakDays: streakDays,
+              nextAlarmText: nextAlarmText,
               isPreview: widget.isPreview,
             ),
           ),

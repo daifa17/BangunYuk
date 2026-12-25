@@ -79,7 +79,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: () {
+              FocusScope.of(ctx).unfocus();
+              Navigator.pop(ctx);
+            },
             child: const Text(
               'Batal',
               style: TextStyle(color: _mutedText),
@@ -88,6 +91,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           TextButton(
             onPressed: () async {
               final nextName = nameController.text.trim();
+              FocusScope.of(ctx).unfocus();
               if (nextName.isNotEmpty) {
                 setState(() => _name = nextName);
                 await StorageService.saveProfile(UserProfile(name: _name));
@@ -108,7 +112,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
 
-    nameController.dispose();
+    // Tunda dispose agar animasi tutup dialog & EditableText selesai melepas dependensi.
+    Future<void>.delayed(
+      const Duration(milliseconds: 300),
+      nameController.dispose,
+    );
   }
 
   Future<void> _showBackupAndDataSheet() async {
@@ -283,7 +291,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
 
-    inputController.dispose();
+    Future<void>.delayed(
+      const Duration(milliseconds: 300),
+      inputController.dispose,
+    );
   }
 
   Future<void> _showHelpDialog() async {

@@ -29,7 +29,7 @@ class WakeSuccessScreen extends StatelessWidget {
     this.completedChallenges = 3,
     this.totalChallenges = 3,
     this.streakDays = 7,
-    this.nextAlarmText = 'Selasa, 06.00',
+    this.nextAlarmText = 'Tidak ada',
     this.isPreview = false,
     this.onBackHome,
   });
@@ -253,7 +253,9 @@ class WakeSuccessScreen extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Alarm berikutnya: $nextAlarmText',
+              nextAlarmText == 'Tidak ada' || nextAlarmText.isEmpty
+                  ? 'Belum ada alarm berikutnya'
+                  : 'Alarm berikutnya: $nextAlarmText',
               style: const TextStyle(
                 fontSize: 13.5,
                 color: _mutedText,
