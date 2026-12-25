@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="74.8603" height="70.5864" viewBox="0 0 74.8603 70.5864" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Ekspresi">
+<path id="Penanda jam" d="M8.82052 11.5035L12.0512 14.2447M29.4774 1.32193L30.5543 6.31482M51.1133 4.16103L49.449 7.68543M44.3582 64.9569L45.2393 69.2645" stroke-width="2.6433" stroke-linecap="round" stroke-linejoin="round" stroke="#875B36"/>
+<path id="Pipi kiri" d="M9.12959 53.4081C12.749 52.3015 15.1065 49.5182 14.3951 47.1915C13.6837 44.8647 10.1729 43.8755 6.5535 44.9821C2.93407 46.0887 0.576623 48.8719 1.28799 51.1987C1.99936 53.5255 5.51016 54.5147 9.12959 53.4081Z" fill="#FFA78B"/>
+<path id="Pipi kanan" d="M69.0874 40.271C72.2756 39.2351 74.2642 36.5612 73.529 34.2986C72.7939 32.036 69.6134 31.0416 66.4252 32.0775C63.237 33.1134 61.2484 35.7874 61.9836 38.0499C62.7188 40.3125 65.8993 41.3069 69.0874 40.271Z" fill="#FFA78B"/>
+<path id="Mata terpejam" opacity="0" d="M8.82052 29.0276C13.1934 29.5497 17.501 30.6266 21.7433 32.2583C18.3494 34.0205 15.0209 36.4354 11.7575 39.5029M57.281 18.7481C54.4093 21.163 51.8639 23.8715 49.6448 26.8738C53.4955 27.1349 57.02 27.8202 60.218 28.9297" stroke-width="4.5034" stroke-linecap="round" stroke-linejoin="round" stroke="#392315"/>
+<path id="Mulut teriak" d="M39.8439 39.1997C43.2238 39.1997 46.4738 41.3597 46.8638 44.9237C46.8638 48.0557 44.6538 49.9997 41.0138 49.9997C37.1138 49.9997 34.3838 48.1637 33.8638 45.0317C33.8638 41.8997 36.2038 39.1997 39.8439 39.1997Z" fill="#CC5540" stroke-width="2.5454" stroke-linecap="round" stroke="#392315"/>
+<ellipse id="Mata melek &#194;&#183; kiri" cx="15.4205" cy="32.4891" rx="6.05" ry="7.654" transform="rotate(10 15.4205 32.4891)" fill="#392315"/>
+<ellipse id="Pantulan mata &#194;&#183; kiri" cx="13.8205" cy="29.1071" rx="1.625" ry="1.80225" transform="rotate(10 13.8205 29.1071)" fill="#FFFAF0"/>
+<ellipse id="Mata melek &#194;&#183; kanan" cx="52.9205" cy="24.9891" rx="6.05" ry="7.654" transform="rotate(12 52.9205 24.9891)" fill="#392315"/>
+<ellipse id="Pantulan mata &#194;&#183; kanan" cx="51.3205" cy="21.6071" rx="1.625" ry="1.80225" transform="rotate(12 51.3205 21.6071)" fill="#FFFAF0"/>
+<ellipse id="Lidah &#194;&#183; Mulut teriak" cx="40.6838" cy="46.4357" rx="4.355" ry="2.7" fill="#FF886F"/>
+</g>
+</svg>

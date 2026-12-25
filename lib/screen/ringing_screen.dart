@@ -457,7 +457,7 @@ class _RingingScreenState extends State<RingingScreen> {
                           'Selamat $_greeting, $_resolvedUserName!',
                           style: const TextStyle(
                             fontSize: 26,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: Color(0xFF1E2538),
                             letterSpacing: -0.3,
                           ),
@@ -527,7 +527,7 @@ class _RingingScreenState extends State<RingingScreen> {
   Widget _buildHeroCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFFFAD86B), Color(0xFFF8CB4E)],
@@ -537,43 +537,48 @@ class _RingingScreenState extends State<RingingScreen> {
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Text(
             _formattedUpperDate,
+            textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.0,
-              color: Color(0xFF2B303A),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.4,
+              color: Color(0xFF47371A),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             _displayTime,
+            textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 54,
+              fontSize: 64,
               fontWeight: FontWeight.w800,
               color: Color(0xFF1E2538),
-              height: 1.08,
-              letterSpacing: -1.0,
+              height: 1.05,
+              letterSpacing: -1.5,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           const Text(
             'Waktunya jadi versi pagimu.',
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14.5,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF2B303A),
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF3A2E18),
             ),
           ),
           const SizedBox(height: 16),
-          const SizedBox(
-            width: 112,
-            height: 92,
-            child: CustomPaint(
-              painter: _MorningClockPainter(),
-            ),
+          Image.asset(
+            'assets/images/logo_bangunyuk.png',
+            width: 108,
+            height: 108,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.high,
           ),
         ],
       ),

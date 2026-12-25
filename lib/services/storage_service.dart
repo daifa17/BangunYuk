@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/alarm.dart';
 import '../models/wake_history.dart';
@@ -23,6 +24,9 @@ class NextAlarmInfo {
 }
 
 class StorageService {
+  /// Notifier versi daftar alarm agar layar Beranda otomatis sinkron saat status alarm berubah.
+  static final ValueNotifier<int> alarmsVersion = ValueNotifier<int>(0);
+
   static const String _alarmStorageKey = 'bangunyuk_alarms_v1';
   static const String _historyStorageKey = 'bangunyuk_wake_history_v1';
   static const String _settingsStorageKey = 'bangunyuk_user_settings_v1';
@@ -69,6 +73,7 @@ class StorageService {
     }
 
     await _saveAll(alarms);
+    alarmsVersion.value++;
     await AlarmService.scheduleAlarm(alarm);
   }
 
@@ -79,6 +84,7 @@ class StorageService {
     if (index >= 0) {
       alarms[index] = alarms[index].copyWith(isActive: isActive);
       await _saveAll(alarms);
+      alarmsVersion.value++;
       if (isActive) {
         await AlarmService.scheduleAlarm(alarms[index]);
       } else {
@@ -92,6 +98,7 @@ class StorageService {
     final alarms = await loadAlarms();
     alarms.removeWhere((a) => a.id == id);
     await _saveAll(alarms);
+    alarmsVersion.value++;
     await AlarmService.cancelAlarm(id);
   }
 

@@ -575,7 +575,7 @@ class _TypingChallengeScreenState extends State<TypingChallengeScreen> {
         onPressed: _isExactMatch ? _onContinueTap : null,
         style: ElevatedButton.styleFrom(
           backgroundColor: _ctaOrange,
-          foregroundColor: _inkDark,
+          foregroundColor: Colors.white,
           disabledBackgroundColor: _disabledBtnBg,
           disabledForegroundColor: _mutedText,
           elevation: 0,

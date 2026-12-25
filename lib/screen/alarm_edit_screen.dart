@@ -40,6 +40,8 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
 
   int _selectedHour = 6;
   int _selectedMinute = 0;
+  final ValueNotifier<int> _hourNotifier = ValueNotifier<int>(6);
+  final ValueNotifier<int> _minuteNotifier = ValueNotifier<int>(0);
 
   // Visual hari: default semua nonaktif (alarm berdering sekali saja)
   final List<bool> _repeatDays = [false, false, false, false, false, false, false];
@@ -85,8 +87,12 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
       _labelController = TextEditingController(text: '');
     }
 
-    _hourScrollController = FixedExtentScrollController(initialItem: _selectedHour);
-    _minuteScrollController = FixedExtentScrollController(initialItem: _selectedMinute);
+    _hourNotifier.value = _selectedHour;
+    _minuteNotifier.value = _selectedMinute;
+    _hourScrollController =
+        FixedExtentScrollController(initialItem: 240 + _selectedHour);
+    _minuteScrollController =
+        FixedExtentScrollController(initialItem: 600 + _selectedMinute);
   }
 
   @override
@@ -94,6 +100,8 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     _labelController.dispose();
     _hourScrollController.dispose();
     _minuteScrollController.dispose();
+    _hourNotifier.dispose();
+    _minuteNotifier.dispose();
     super.dispose();
   }
 
@@ -101,76 +109,118 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 12),
-              _buildTopBar(context),
-              const SizedBox(height: 20),
+      resizeToAvoidBottomInset: false,
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.translucent,
+        child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 12),
+                      _buildTopBar(context),
+                      const SizedBox(height: 16),
 
-              // ── Interactive Drum-Wheel Time Picker Card ──
-              _buildInteractiveTimePickerCard(),
-              const SizedBox(height: 24),
+                      // ── Interactive Drum-Wheel Time Picker Card ──
+                      _buildInteractiveTimePickerCard(),
 
-              const Text(
-                'Label alarm',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              _buildLabelField(),
-              const SizedBox(height: 20),
-
-              const Text(
-                'Ulangi',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              _buildRepeatDayChips(),
-              const SizedBox(height: 20),
-
-              _buildSnoozeCard(),
-              const SizedBox(height: 12),
-
-              _buildChallengesCard(),
-              const SizedBox(height: 16),
-
-              _buildSoundRow(),
-              const SizedBox(height: 16),
-
-              // ── Tombol Hapus Alarm (Khusus Page 05 · Edit Alarm) ──
-              if (widget.isEditMode) ...[
-                Center(
-                  child: TextButton(
-                    onPressed: _showDeleteConfirmDialog,
-                    child: const Text(
-                      'Hapus alarm',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFE53935), // warna merah soft sesuai mockup
+                      // ── Bagian tengah disebar seimbang mengisi 1 halaman HP ──
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Label alarm',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  _buildLabelField(),
+                                ],
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Ulangi',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  _buildRepeatDayChips(),
+                                ],
+                              ),
+                              _buildSnoozeCard(),
+                              _buildChallengesCard(),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _buildSoundRow(),
+                                  const SizedBox(height: 8),
+                                  const Padding(
+                                    padding: EdgeInsets.only(left: 4),
+                                    child: Text(
+                                      'Alarm mati setelah semua tantangan selesai.',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
+
+                      // ── Tombol Hapus Alarm (Khusus Page 05 · Edit Alarm) ──
+                      if (widget.isEditMode) ...[
+                        Center(
+                          child: TextButton(
+                            onPressed: _showDeleteConfirmDialog,
+                            child: const Text(
+                              'Hapus alarm',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFFE53935),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+
+                      // ── Tombol Simpan Alarm di paling bawah ──
+                      _buildSaveButton(context),
+                      const SizedBox(height: 20),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
-              ],
-
-              // ── Tombol Simpan Alarm ──
-              _buildSaveButton(context),
-              const SizedBox(height: 24),
-            ],
-          ),
+              ),
+            );
+          },
+        ),
         ),
       ),
     );
@@ -192,9 +242,9 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
         Text(
           widget.isEditMode ? 'Edit alarm' : 'Tambah alarm',
           style: const TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF1E293B),
           ),
         ),
       ],
@@ -204,7 +254,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
   Widget _buildInteractiveTimePickerCard() {
     return Container(
       width: double.infinity,
-      height: 170,
+      height: 184,
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
@@ -224,35 +274,46 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
             children: [
               // ── Wheel Jam (00 - 23) ──
               Expanded(
-                child: ListWheelScrollView.useDelegate(
-                  controller: _hourScrollController,
-                  itemExtent: 52,
-                  perspective: 0.003,
-                  diameterRatio: 1.4,
-                  physics: const FixedExtentScrollPhysics(),
-                  onSelectedItemChanged: (index) {
-                    setState(() {
-                      _selectedHour = index % 24;
-                    });
-                  },
-                  childDelegate: ListWheelChildBuilderDelegate(
-                    builder: (context, index) {
+                child: RepaintBoundary(
+                  child: ListWheelScrollView.useDelegate(
+                    controller: _hourScrollController,
+                    itemExtent: 68,
+                    perspective: 0.0005,
+                    diameterRatio: 2.2,
+                    overAndUnderCenterOpacity: 0.42,
+                    physics: const FixedExtentScrollPhysics(),
+                    onSelectedItemChanged: (index) {
                       final h = index % 24;
-                      final isSelected = h == _selectedHour;
-                      return Center(
-                        child: Text(
-                          h.toString().padLeft(2, '0'),
-                          style: TextStyle(
-                            fontSize: isSelected ? 48 : 20,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                            color: isSelected
-                                ? const Color(0xFF1D2939)
-                                : const Color(0x669E9E9E),
-                          ),
-                        ),
-                      );
+                      _selectedHour = h;
+                      _hourNotifier.value = h;
                     },
-                    childCount: 240,
+                    childDelegate: ListWheelChildBuilderDelegate(
+                      builder: (context, index) {
+                        final h = index % 24;
+                        return ValueListenableBuilder<int>(
+                          valueListenable: _hourNotifier,
+                          builder: (_, selected, __) {
+                            final isSelected = h == selected;
+                            return Center(
+                              child: Text(
+                                h.toString().padLeft(2, '0'),
+                                style: TextStyle(
+                                  fontSize: isSelected ? 52 : 22,
+                                  height: 1.05,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w800
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFF94A3B8),
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                      childCount: 480,
+                    ),
                   ),
                 ),
               ),
@@ -263,44 +324,55 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                 child: Text(
                   ':',
                   style: TextStyle(
-                    fontSize: 48,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1D2939),
+                    fontSize: 52,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1E293B),
                   ),
                 ),
               ),
 
               // ── Wheel Menit (00 - 59) ──
               Expanded(
-                child: ListWheelScrollView.useDelegate(
-                  controller: _minuteScrollController,
-                  itemExtent: 52,
-                  perspective: 0.003,
-                  diameterRatio: 1.4,
-                  physics: const FixedExtentScrollPhysics(),
-                  onSelectedItemChanged: (index) {
-                    setState(() {
-                      _selectedMinute = index % 60;
-                    });
-                  },
-                  childDelegate: ListWheelChildBuilderDelegate(
-                    builder: (context, index) {
+                child: RepaintBoundary(
+                  child: ListWheelScrollView.useDelegate(
+                    controller: _minuteScrollController,
+                    itemExtent: 68,
+                    perspective: 0.0005,
+                    diameterRatio: 2.2,
+                    overAndUnderCenterOpacity: 0.42,
+                    physics: const FixedExtentScrollPhysics(),
+                    onSelectedItemChanged: (index) {
                       final m = index % 60;
-                      final isSelected = m == _selectedMinute;
-                      return Center(
-                        child: Text(
-                          m.toString().padLeft(2, '0'),
-                          style: TextStyle(
-                            fontSize: isSelected ? 48 : 20,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                            color: isSelected
-                                ? const Color(0xFF1D2939)
-                                : const Color(0x669E9E9E),
-                          ),
-                        ),
-                      );
+                      _selectedMinute = m;
+                      _minuteNotifier.value = m;
                     },
-                    childCount: 600,
+                    childDelegate: ListWheelChildBuilderDelegate(
+                      builder: (context, index) {
+                        final m = index % 60;
+                        return ValueListenableBuilder<int>(
+                          valueListenable: _minuteNotifier,
+                          builder: (_, selected, __) {
+                            final isSelected = m == selected;
+                            return Center(
+                              child: Text(
+                                m.toString().padLeft(2, '0'),
+                                style: TextStyle(
+                                  fontSize: isSelected ? 52 : 22,
+                                  height: 1.05,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w800
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFF94A3B8),
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                      childCount: 1200,
+                    ),
                   ),
                 ),
               ),
@@ -316,13 +388,13 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFFB37C), width: 1.5),
+        border: Border.all(color: const Color(0xFFFF9538), width: 1.3),
       ),
       child: TextField(
         controller: _labelController,
         style: const TextStyle(
           fontSize: 15,
-          color: AppColors.textPrimary,
+          color: Color(0xFF1E293B),
           fontWeight: FontWeight.w500,
         ),
         decoration: const InputDecoration(
@@ -332,7 +404,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
             fontSize: 15,
             fontWeight: FontWeight.normal,
           ),
-          contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           border: InputBorder.none,
         ),
       ),
@@ -370,8 +442,8 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                 _dayLabels[index],
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: isSelected ? Colors.white : AppColors.textSecondary,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  color: isSelected ? Colors.white : const Color(0xFF1E293B),
                 ),
               ),
             ),
@@ -383,24 +455,17 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
 
   Widget _buildSnoozeCard() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: const BoxDecoration(
-              color: AppColors.background,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.access_time_rounded,
-              size: 20,
-              color: AppColors.textPrimary,
-            ),
+          const Icon(
+            Icons.access_time_rounded,
+            size: 22,
+            color: Color(0xFF1E293B),
           ),
           const SizedBox(width: 14),
           const Expanded(
@@ -411,16 +476,16 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                   'Snooze',
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1E293B),
                   ),
                 ),
                 SizedBox(height: 2),
                 Text(
                   '5 menit · maksimal 3 kali',
                   style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
+                    fontSize: 12.5,
+                    color: Color(0xFF64748B),
                   ),
                 ),
               ],
@@ -460,16 +525,16 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
         }
       },
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF2E2),
-          borderRadius: BorderRadius.circular(18),
+          color: const Color(0xFFFFEEDB),
+          borderRadius: BorderRadius.circular(22),
         ),
         child: Row(
           children: [
             const Icon(
               Icons.tune_rounded,
-              color: AppColors.textPrimary,
+              color: Color(0xFF1E293B),
               size: 22,
             ),
             const SizedBox(width: 14),
@@ -480,19 +545,19 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                   Text(
                     '${_selectedChallenges.length} tantangan dipilih',
                     style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1E293B),
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     _selectedChallenges.join(' → '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
+                      fontSize: 12.5,
+                      color: Color(0xFF64748B),
                     ),
                   ),
                 ],
@@ -631,7 +696,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
   Widget _buildSaveButton(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 52,
+      height: 54,
       child: ElevatedButton(
         onPressed: () async {
           final activeDays = <int>[];
@@ -662,7 +727,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
           Navigator.pop(context, alarm);
         },
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFFFF8533),
+          backgroundColor: const Color(0xFFFF8A2B),
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
@@ -673,7 +738,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
           'Simpan alarm',
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),

@@ -13,7 +13,7 @@
     <uses-permission android:name="android.permission.CAMERA"/>
 
     <application
-        android:label="bangunyuk"
+        android:label="BangunYuk"
         android:name="${applicationName}"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher">

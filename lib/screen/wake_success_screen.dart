@@ -68,12 +68,12 @@ class WakeSuccessScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         const SizedBox(height: 28),
-                        const SizedBox(
-                          width: 120,
-                          height: 98,
-                          child: CustomPaint(
-                            painter: _WakeSuccessClockPainter(),
-                          ),
+                        Image.asset(
+                          'assets/images/logo_bangunyuk.png',
+                          width: 116,
+                          height: 116,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
                         ),
                         const SizedBox(height: 18),
                         _buildStatusBadge(),
@@ -83,7 +83,7 @@ class WakeSuccessScreen extends StatelessWidget {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 26,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: _inkDark,
                             letterSpacing: -0.4,
                           ),
@@ -185,7 +185,7 @@ class WakeSuccessScreen extends StatelessWidget {
             value,
             style: const TextStyle(
               fontSize: 22,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: _inkDark,
               letterSpacing: -0.4,
             ),
@@ -223,7 +223,7 @@ class WakeSuccessScreen extends StatelessWidget {
             '$streakDays hari berturut-turut!',
             style: const TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: _inkDark,
             ),
           ),
@@ -273,7 +273,7 @@ class WakeSuccessScreen extends StatelessWidget {
         onPressed: () => _handleBackHome(context),
         style: ElevatedButton.styleFrom(
           backgroundColor: _ctaOrange,
-          foregroundColor: _inkDark,
+          foregroundColor: Colors.white,
           elevation: 0,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(16)),
@@ -283,7 +283,7 @@ class WakeSuccessScreen extends StatelessWidget {
           'Kembali ke Beranda',
           style: TextStyle(
             fontSize: 15.5,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),

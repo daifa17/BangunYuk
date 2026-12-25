@@ -670,7 +670,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         onPressed: _saveSettings,
         style: ElevatedButton.styleFrom(
           backgroundColor: _ctaOrange,
-          foregroundColor: _inkDark,
+          foregroundColor: Colors.white,
           elevation: 0,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(16)),

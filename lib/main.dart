@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'services/alarm_service.dart';
 import 'theme.dart';
 import 'screen/home_screen.dart';
+import 'screen/splash_screen.dart';
 import 'screen/stats_screen.dart';
 import 'screen/profile_screen.dart';
 import 'screen/ringing_screen.dart';
@@ -61,7 +62,7 @@ class _BangunYukAppState extends State<BangunYukApp>
       title: 'BangunYuk',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const MainShell(),
+      home: const SplashScreen(nextScreen: MainShell()),
       routes: {
         '/ringing': (_) => const RingingScreen(),
       },

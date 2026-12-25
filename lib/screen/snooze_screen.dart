@@ -380,7 +380,7 @@ class _SnoozeScreenState extends State<SnoozeScreen> {
         onPressed: _handleWakeNow,
         style: ElevatedButton.styleFrom(
           backgroundColor: _ctaOrange,
-          foregroundColor: _inkDark,
+          foregroundColor: Colors.white,
           elevation: 0,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(16)),

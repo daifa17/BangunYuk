@@ -205,7 +205,7 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               return SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: constraints.maxHeight),
                   child: IntrinsicHeight(
@@ -221,7 +221,7 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
                           'Otaknya pemanasan dulu.',
                           style: TextStyle(
                             fontSize: 25,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: _inkDark,
                             letterSpacing: -0.4,
                           ),
@@ -242,9 +242,9 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
                         _buildAnswerBox(),
                         const SizedBox(height: 10),
                         _buildStatusHint(),
-                        const SizedBox(height: 14),
-                        _buildKeypad(),
                         const Spacer(),
+                        const SizedBox(height: 12),
+                        _buildKeypad(),
                         const SizedBox(height: 16),
                         _buildSubmitButton(),
                         const SizedBox(height: 16),
@@ -311,10 +311,10 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
           textColor = _correctGreenText;
           label = '✓ Benar';
         } else if (isCurrent) {
-          bgColor = AppColors.surface;
-          borderColor = const Color(0xFFE5DDD0);
+          bgColor = AppColors.primarySoft;
+          borderColor = _ctaOrange;
           textColor = _inkDark;
-          label = '${index + 1} · Sekarang';
+          label = '${index + 1}';
         }
 
         return Expanded(
@@ -328,7 +328,10 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
               decoration: BoxDecoration(
                 color: bgColor,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: borderColor),
+                border: Border.all(
+                  color: borderColor,
+                  width: isCurrent ? 1.5 : 1.0,
+                ),
               ),
               child: Text(
                 label,
@@ -350,7 +353,7 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
   Widget _buildQuestionCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 46),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFFFAD86B), Color(0xFFF8CB4E)],
@@ -364,7 +367,7 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
         textAlign: TextAlign.center,
         style: const TextStyle(
           fontSize: 38,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           color: _inkDark,
           letterSpacing: -0.5,
         ),
@@ -390,7 +393,7 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       width: double.infinity,
-      height: 58,
+      height: 68,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: bgColor,
@@ -537,9 +540,9 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
         onPressed: canSubmit ? _onSubmitTap : null,
         style: ElevatedButton.styleFrom(
           backgroundColor: _ctaOrange,
-          foregroundColor: _inkDark,
+          foregroundColor: Colors.white,
           disabledBackgroundColor: _ctaOrange.withValues(alpha: 0.55),
-          disabledForegroundColor: _inkDark.withValues(alpha: 0.6),
+          disabledForegroundColor: Colors.white,
           elevation: 0,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(16)),
@@ -549,7 +552,7 @@ class _MathChallengeScreenState extends State<MathChallengeScreen> {
           'Periksa jawaban',
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),

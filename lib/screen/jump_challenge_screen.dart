@@ -545,7 +545,7 @@ class _JumpChallengeScreenState extends State<JumpChallengeScreen>
         onPressed: _isCompleted ? _handleComplete : null,
         style: ElevatedButton.styleFrom(
           backgroundColor: _ctaOrange,
-          foregroundColor: _inkDark,
+          foregroundColor: Colors.white,
           disabledBackgroundColor: _disabledBtnBg,
           disabledForegroundColor: _mutedText,
           elevation: 0,

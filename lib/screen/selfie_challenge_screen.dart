@@ -444,7 +444,7 @@ class _SelfieChallengeScreenState extends State<SelfieChallengeScreen> {
         onPressed: _isVerifying ? null : _handleCaptureOrComplete,
         style: ElevatedButton.styleFrom(
           backgroundColor: _ctaOrange,
-          foregroundColor: _inkDark,
+          foregroundColor: Colors.white,
           elevation: 0,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(16)),

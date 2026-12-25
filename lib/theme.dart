@@ -45,5 +45,30 @@ class AppTheme {
           surface: AppColors.background,
           brightness: Brightness.light,
         ),
+        fontFamily: 'Inter',
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: _NaturalPageTransitionsBuilder(),
+            TargetPlatform.iOS: _NaturalPageTransitionsBuilder(),
+            TargetPlatform.windows: _NaturalPageTransitionsBuilder(),
+            TargetPlatform.macOS: _NaturalPageTransitionsBuilder(),
+            TargetPlatform.linux: _NaturalPageTransitionsBuilder(),
+          },
+        ),
       );
+}
+
+class _NaturalPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _NaturalPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return child;
+  }
 }

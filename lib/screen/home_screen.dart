@@ -33,7 +33,14 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    StorageService.alarmsVersion.addListener(_loadAlarms);
     _loadAlarms();
+  }
+
+  @override
+  void dispose() {
+    StorageService.alarmsVersion.removeListener(_loadAlarms);
+    super.dispose();
   }
 
   Future<void> _loadAlarms() async {
@@ -144,121 +151,117 @@ class _HomeScreenState extends State<HomeScreen> {
   // PAGE 02: BERANDA KOSONG
   // ══════════════════════════════════════════════════════════════════
   Widget _buildEmptyHome() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: MediaQuery.of(context).size.height - 120,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 16),
-                Text(
-                  _formattedDate,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '$_greeting, $_userName!',
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 48),
-
-                // Ilustrasi jam
-                Center(
-                  child: Container(
-                    width: 140,
-                    height: 140,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primarySoft,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Center(
-                      child: Text('⏰', style: TextStyle(fontSize: 72)),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 32),
-
-                const Center(
-                  child: Text(
-                    'Pagi baru, cerita baru.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    'Belum ada alarm. Yuk, atur waktu bangun dan mulai pagi dengan lebih semangat.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 15,
-                      height: 1.4,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+            const SizedBox(height: 16),
+            Text(
+              _formattedDate,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '$_greeting, $_userName!',
+              style: const TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
             ),
 
-            // Tombol CTA ke Page 03 (Tambah Alarm)
-            Column(
-              children: [
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _navigateToAddAlarm,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFF8533),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
+            // Konten tengah: logo & teks ajakan
+            Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Image.asset(
+                      'assets/images/logo_bangunyuk.png',
+                      width: 176,
+                      height: 176,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
                     ),
-                    child: const Text(
-                      '+ Buat alarm pertama',
+                    const SizedBox(height: 28),
+                    const Text(
+                      'Pagi baru, cerita baru.',
+                      textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 10),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        'Belum ada alarm. Yuk, atur waktu bangun dan mulai pagi dengan lebih semangat.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          height: 1.45,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Alarm tetap berbunyi saat aplikasi ditutup.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 20),
-              ],
+              ),
             ),
+
+            // Tombol CTA di bawah
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: ElevatedButton(
+                onPressed: _navigateToAddAlarm,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF8A2B),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: const Text(
+                  '+   Buat alarm pertama',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const SizedBox(
+              width: double.infinity,
+              child: Text(
+                'Alarm tetap berbunyi saat aplikasi ditutup.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
           ],
-        ),
-      ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -266,34 +269,43 @@ class _HomeScreenState extends State<HomeScreen> {
   // PAGE 01: BERANDA BERISI
   // ══════════════════════════════════════════════════════════════════
   Widget _buildFilledHome() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 12),
-          _buildFilledHeader(),
-          const SizedBox(height: 20),
-          _buildNextAlarmCard(),
-          const SizedBox(height: 28),
-          _buildAlarmListHeader(),
-          const SizedBox(height: 12),
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 12),
+                _buildFilledHeader(),
+                const SizedBox(height: 20),
+                _buildNextAlarmCard(),
+                const SizedBox(height: 28),
+                _buildAlarmListHeader(),
+                const SizedBox(height: 12),
 
-          // Render daftar alarm dari state lokal widget
-          ...List.generate(_alarms.length, (index) {
-            final item = _alarms[index];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _buildAlarmCard(item: item, index: index),
-            );
-          }),
+                // Render daftar alarm dari state lokal widget
+                ...List.generate(_alarms.length, (index) {
+                  final item = _alarms[index];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _buildAlarmCard(item: item, index: index),
+                  );
+                }),
 
-          const SizedBox(height: 20),
-          _buildQuote(),
-          const SizedBox(height: 16),
+                const SizedBox(height: 16),
+                _buildQuote(),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+        ),
 
-          // Tombol "+ Tambah alarm" ke Page 03
-          SizedBox(
+        // Tombol "+ Tambah alarm" tetap menempel di bagian bawah
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          child: SizedBox(
             width: double.infinity,
             height: 52,
             child: ElevatedButton(
@@ -312,9 +324,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 24),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -338,7 +349,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 '$_greeting, $_userName!',
                 style: const TextStyle(
                   fontSize: 28,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
                 ),
               ),
@@ -434,7 +445,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               );
             },
-            child: const Text('⏰', style: TextStyle(fontSize: 48)),
+            child: Image.asset(
+              'assets/images/logo_bangunyuk.png',
+              width: 62,
+              height: 62,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+            ),
           ),
         ],
       ),
